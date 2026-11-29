@@ -57,16 +57,20 @@ its own, and no migration in the code half. Retired together with
 
 ## 2. Wait for every tablet
 
-- [ ] 2.1 The readiness check (`retire-gate` §2): every registered device on the
+- [x] 2.1 The readiness check (`retire-gate` §2): every registered device on the
   retirement build or later, and three services on it.
+
+  _(30 November, read-only in production: Cafe Laptop, Conti Kitchen and Shawarma Kitchen, every registered device, on `1a1dd572`, which contains the retirement commit `7d60c505`; Kalyani Cafe traded thirteen services from the retirement's Deploy on 17 November to 29 November. The owner's and managers' phones reload the app before the contract Promote.)_
 
 ## 3. The contract migration
 
-- [ ] 3.1 A migration headed `-- release: contract owner-access-in-the-database`.
+- [x] 3.1 A migration headed `-- release: contract owner-access-in-the-database`.
   - Re-run the reader query first.
   - `mark_account_as_left_v2`'s owner check reads the key; rewrite it to its on
     branch.
   - Then retire the row, and update the pgTAP file and the REST probe that turn
     it.
+
+  _(`20261130000000_contract_owner_access_in_the_database.sql`. One reader, in production and on a fresh reset alike: `mark_account_as_left_v2`. The owner-access contract lands first and makes the owner refusal unconditional; the deactivate-then-leave contract then drops the off refusal. The pgTAP file asserts both rows retired, the REST probe no longer turns them, and the function's `not_available` reply and the page's message for it go.)_
 - [ ] 3.2 Every database gate on a fresh reset; release it through the normal
   path.

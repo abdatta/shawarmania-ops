@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 
 import type { Database } from '../../../src/data-access/database.types'
 
@@ -8,21 +8,21 @@ import type { Database } from '../../../src/data-access/database.types'
  * #82 a-deactivated-person-leaves-in-two-steps, over HTTP, through the
  * `admin-accounts` function as a hand-crafted request would reach it.
  *
- * With `owner-access-in-the-database` on, the owner's own session cannot grant,
- * end, switch off or mark as left owner access (design D5). With
- * `deactivate-then-leave` on, a manager deactivates an Employee of their own,
- * the day is recorded, the new Mark as left ends the outlet on that day and
- * frees phone and username, and a new hire takes the username (design D2, D3).
+ * The owner's own session cannot grant, end, switch off or mark as left owner
+ * access (design D5). A manager deactivates an Employee of their own, the day
+ * is recorded, the new Mark as left ends the outlet on that day and frees phone
+ * and username, and a new hire takes the username (design D2, D3). Both gates,
+ * `deactivate-then-leave` and `owner-access-in-the-database`, are retired, so
+ * this is the behaviour always.
  *
- * Turns both gates on for the run and puts them back as it found them. Every
- * account it makes has a fresh username, so it is re-runnable without a reset.
+ * Every account it makes has a fresh username, so it is re-runnable without a
+ * reset.
  */
 
 const url = process.env['SUPABASE_URL'] ?? 'http://127.0.0.1:54321'
 type Client = SupabaseClient<Database>
 
 const KALYANI = '00000000-0000-4000-a000-000000000001'
-const GATES = ['deactivate-then-leave', 'owner-access-in-the-database'] as const
 
 const localKeys = () =>
   JSON.parse(
@@ -49,7 +49,6 @@ describe('a deactivated person leaves in two steps, and owner access is the data
   let service: Client
   let ownerToken: string
   let managerToken: string
-  const before = new Map<string, boolean>()
 
   const call = async (token: string, payload: Record<string, unknown>): Promise<Reply> => {
     const response = await fetch(`${url}/functions/v1/admin-accounts`, {
@@ -106,32 +105,8 @@ describe('a deactivated person leaves in two steps, and owner access is the data
     service = createClient<Database>(url, keys.SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
     })
-    const { data, error } = await service
-      .from('change_gates')
-      .select('key, enabled')
-      .in('key', [...GATES])
-    if (error) throw error
-    for (const row of data ?? []) before.set(row.key, row.enabled)
-    for (const key of GATES) {
-      const { error: turnError } = await service.rpc('change_gate_force', {
-        p_key: key,
-        p_enabled: true,
-        p_reason: 'zz-deactivate-then-leave: turned on for the REST probe',
-      })
-      if (turnError) throw turnError
-    }
     ownerToken = await tokenFor('owner@login.shawarmania.invalid')
     managerToken = await tokenFor('admin.kalyani@login.shawarmania.invalid')
-  })
-
-  afterAll(async () => {
-    for (const [key, enabled] of before) {
-      await service.rpc('change_gate_force', {
-        p_key: key,
-        p_enabled: enabled,
-        p_reason: 'zz-deactivate-then-leave: restored after the REST probe',
-      })
-    }
   })
 
   it('refuses every hand-crafted owner change from the owner’s own session', async () => {

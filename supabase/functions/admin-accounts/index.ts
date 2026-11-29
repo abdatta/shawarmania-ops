@@ -593,9 +593,6 @@ async function markAsLeftV2(
     if (error) {
       const detail = `${error.message} ${error.details ?? ''}`
       if (detail.includes('deactivate first')) return json({ error: 'account_active' }, 409)
-      if (detail.includes('deactivate-then-leave is off')) {
-        return json({ error: 'not_available' }, 409)
-      }
       if (detail.includes('owner access is changed in the database')) {
         return ownerAccessInDatabase()
       }

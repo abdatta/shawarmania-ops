@@ -1,12 +1,12 @@
 -- A deactivated person leaves in two steps (#82,
--- a-deactivated-person-leaves-in-two-steps, behind `deactivate-then-leave` and
--- `owner-access-in-the-database`).
+-- a-deactivated-person-leaves-in-two-steps). Its gates, `deactivate-then-leave`
+-- and `owner-access-in-the-database`, are retired: their contract migrations
+-- left `mark_account_as_left_v2` on its on branch.
 --
--- Held here: the gates' rows arrive off; `profiles.deactivated_at` is read
--- under `profiles_select` and nothing wider; `mark_account_as_left_v2` refuses
--- with its gate off, refuses an active account, a stale fingerprint, a manager
--- for somebody who also works elsewhere, and an owner while owner access is
--- the database's; it ends every live assignment on the deactivation day (an
+-- Held here: both gates are retired; `profiles.deactivated_at` is read under
+-- `profiles_select` and nothing wider; `mark_account_as_left_v2` refuses an
+-- active account, a stale fingerprint, a manager for somebody who also works
+-- elsewhere, and always an owner; it ends every live assignment on the deactivation day (an
 -- assignment begun after that day, on its own start), clears the phone, and
 -- dates an undated deactivation by Kolkata today; and no browser may call it.
 
@@ -66,14 +66,14 @@ returns text language sql as $$
 $$;
 
 -- ---------------------------------------------------------------------------
--- The gates, off.
+-- The gates, retired.
 
 select is(
-  (select array_agg(code || ':' || enabled::text order by code)
+  (select array_agg(code || ':' || (retired_at is not null)::text || ':' || enabled::text order by code)
      from public.change_gates
     where key in ('deactivate-then-leave', 'owner-access-in-the-database')),
-  array['DL:false', 'OD:false'],
-  'both gates arrive, off'
+  array['DL:true:false', 'OD:true:false'],
+  'both gates are retired, and read off'
 );
 select is(
   (select change_number from public.change_gates where key = 'deactivate-then-leave'),
@@ -84,22 +84,7 @@ select has_column('public', 'profiles', 'deactivated_at', 'profiles carries the 
 select col_type_is('public', 'profiles', 'deactivated_at', 'timestamp with time zone', 'the moment is a timestamp');
 select col_is_null('public', 'profiles', 'deactivated_at', 'and nullable, since an active account has none');
 
--- ---------------------------------------------------------------------------
--- Off: the new leave refuses, whoever asks.
-
 select pg_temp.deactivate(:'BILLER_KAL', pg_temp.kolkata_today() - 3);
-select throws_ok(
-  pg_temp.leave(:'OWNER', :'BILLER_KAL'),
-  'P0001', 'deactivate-then-leave is off',
-  'v2 refuses while deactivate-then-leave is off'
-);
-select is(
-  (select count(*) from public.assignments where person_id = :'BILLER_KAL' and ended_on is null),
-  1::bigint,
-  'and ends nothing'
-);
-
-update public.change_gates set enabled = true where key = 'deactivate-then-leave';
 
 -- ---------------------------------------------------------------------------
 -- An active account is never left: deactivate first.
@@ -200,16 +185,15 @@ select is(
 );
 
 -- ---------------------------------------------------------------------------
--- An owner is left only in the database while owner access is the database's.
+-- An owner is never left from the app: owner access is the database's.
 
 insert into public.assignments (person_id, role, outlet_id, started_on)
 values (:'FA_KPA', 'super_admin', null, pg_temp.kolkata_today());
 select pg_temp.deactivate(:'FA_KPA', pg_temp.kolkata_today());
-update public.change_gates set enabled = true where key = 'owner-access-in-the-database';
 select throws_ok(
   pg_temp.leave(:'OWNER', :'FA_KPA'),
   '42501', 'owner access is changed in the database',
-  'with owner-access-in-the-database on, an owner cannot be marked as left'
+  'an owner cannot be marked as left'
 );
 select is(
   (select count(*) from public.assignments where person_id = :'FA_KPA' and ended_on is null),
