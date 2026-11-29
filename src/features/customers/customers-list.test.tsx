@@ -17,7 +17,7 @@ import { SessionContext } from '@/session/context'
 import { deriveSessionScope, type Role, type Session } from '@/session/session'
 import { ChangeGatesForTest, describeChangeGate } from '@/test/change-gates'
 
-import { rankWords, seenWords, whenWords } from './customer-stats'
+import { businessDay, rankWords, seenWords, todayBusinessDate, whenWords } from './customer-stats'
 import { filterSummary } from './customers-list'
 import { CustomersSurface } from './customers-surface'
 
@@ -232,12 +232,27 @@ describe('the words', () => {
     expect(rankWords(5, 6)).toEqual({ words: '#5', top: false })
   })
 
-  it('counts "seen" in calendar days, never hours', () => {
-    const now = new Date()
-    const lateLastNight = new Date(now.getTime() - 24 * 3_600_000)
-    expect(['Yesterday', 'Today']).toContain(whenWords(lateLastNight.toISOString()))
-    expect(seenWords(now.toISOString())).toBe('Seen today')
+  it('counts "seen" in business days, never hours or calendar days', () => {
+    // 01:30 IST on 30 Nov is still the 29th's business day, as the timeline says.
+    const oneThirty = new Date('2026-11-29T20:00:00Z')
+    const elevenLastNight = '2026-11-29T17:30:00Z'
+    expect(whenWords(elevenLastNight, oneThirty)).toBe('Today')
+    expect(seenWords(elevenLastNight, oneThirty)).toBe('Seen today')
+    expect(todayBusinessDate(oneThirty)).toBe('2026-11-29')
+    // After the 04:00 cutover the same visit is yesterday's.
+    const fiveAm = new Date('2026-11-29T23:30:00Z')
+    expect(whenWords(elevenLastNight, fiveAm)).toBe('Yesterday')
+    // Before the cutover a visit still belongs to the day before.
+    expect(whenWords('2026-11-26T21:00:00Z', fiveAm)).toBe('4 days ago')
+    expect(whenWords('2026-11-19T18:00:00Z', fiveAm)).toBe('19 Nov')
     expect(seenWords(null)).toBe('Not seen yet')
+  })
+
+  it('dates a first visit by its business day', () => {
+    // 00:30 IST on 14 Nov is the 13th's business day.
+    expect(businessDay('2026-11-13T19:00:00Z')).toBe('13 Nov')
+    expect(businessDay('2026-11-14T06:00:00Z')).toBe('14 Nov')
+    expect(businessDay(null)).toBe('–')
   })
 
   it('summarises filters as Billing does, the sort last', () => {

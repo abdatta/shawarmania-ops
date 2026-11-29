@@ -69,7 +69,7 @@ only with Members: Gold (D3); campaigns are owner only (D4, D11).
 - [x] 4.3 Picking (D11): the pinned bar, Select all from `browseIds`, the
   megaphone **Campaign**, owner only; the composer's `initialAudience`; past
   5,000 the bar says so.
-- [x] 4.4 Unit tests: `rankWords`, `whenWords` (calendar days), the summary line,
+- [x] 4.4 Unit tests: `rankWords`, `whenWords` (business days), the summary line,
   the sort chip flip, Gold since only with Gold, the list and an opened row
   against the demo adapter, rename in the header, gold confirm saying who gave
   it, picking and the hand-off's navigation state.
@@ -94,6 +94,10 @@ only with Members: Gold (D3); campaigns are owner only (D4, D11).
   the types diff.
 - [x] 7.2 Look at it in the demo at phone and tablet width, light and dark.
 - [x] 7.3 Commit (git-commit skill), push `HEAD:stage`, watch Staging to green.
+- [x] 7.3a Released 2026-11-30 01:53 IST. Live, the row said *Seen yesterday*
+  where the timeline said *Today* between midnight and the cutover: *Seen* and a
+  first visit's *Since* count business days, as the timeline does, pinned by
+  unit tests at 01:30 and 05:00 IST. Behind the same gate; no database change.
 - [ ] 7.4 **PHASE GATE** (ROADMAP #86): the owner approved the list, its sheet,
   an opened row and picking from the demo before it was wired live; with
   `customer-list-sorts-and-picks` on, the owner sorts and filters an outlet's

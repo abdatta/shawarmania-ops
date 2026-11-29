@@ -227,10 +227,24 @@ label turns orange when it is the sort. Points are hidden at an outlet with
 points off and nothing held; a negative balance is red. Spent is labelled
 because a bare rupee figure could be read as an average (owner, 2026-09-24).
 
-**"Seen" counts calendar days in Asia/Kolkata**, never hours: the prototype's
-hour count said "Seen 1 days ago" for last night (owner's screenshot,
-2026-11-26). A bare "Today" was rejected as unclear (owner, 2026-11-26: "Today is
-not clear what is today").
+**"Seen" counts business days**, never hours: the prototype's hour count said
+"Seen 1 days ago" for last night (owner's screenshot, 2026-11-26). A bare
+"Today" was rejected as unclear (owner, 2026-11-26: "Today is not clear what is
+today"). It first counted calendar days in Asia/Kolkata, and in production at
+01:53 IST on 2026-11-30 the row read *Seen yesterday* above a timeline whose
+last dot, the same visit, sat on *Today*. Every day the page names now comes
+from one business day turning at 04:00, the outlets' cutover: the range, the
+timeline, *Seen …* and *Since …* for a first visit. Gold's dates stay calendar
+days, since they are not visits. The page does not read the outlet's own
+cutover; if an outlet's moves off 04:00 (as the Cafe's did for Puja), these
+words are off by a day for the hours between, as the range and the timeline
+already were.
+
+Packaging can be a favourite. The Cafe's menu has a ₹10 *Packaging* item under
+*Add On*, which the counter rings for an extra box, and the opened row showed
+it as a top-three dish for a regular. The owner kept it (2026-11-30: "ignore
+packaging that's fine for now, its an extra box"); favourites are what the menu
+sells, add-ons included.
 
 ### D7. An opened row: a status line, and the name edited in its header
 

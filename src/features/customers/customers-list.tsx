@@ -57,6 +57,7 @@ import { CustomerBillsView } from './customer-bill-timeline'
 import {
   CustomerStats,
   Fact,
+  businessDay,
   day,
   rangeLabel,
   seenWords,
@@ -1148,7 +1149,7 @@ function sortedFigure(row: DirectoryBrowseRow, sort: DirectorySort) {
       return avg === null ? 'Avg –' : `Avg ${formatPaise(avg)}`
     }
     case 'first_visit':
-      return `Since ${day(row.firstSeenAt)}`
+      return `Since ${businessDay(row.firstSeenAt)}`
     case 'gold_since':
       return `Gold ${day(row.memberSince)}`
     default:

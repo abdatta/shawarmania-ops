@@ -32,8 +32,15 @@ const shortDate = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata',
 })
 
-export function todayBusinessDate(): string {
-  return resolveBusinessDate(new Date(), '04:00')
+/**
+ * The business day this page counts in, turning at 04:00 as the outlets' does.
+ * Every day the page names comes from it: the range, the timeline's dots and
+ * "Today", when a customer was last seen and since when.
+ */
+const CUTOVER = '04:00'
+
+export function todayBusinessDate(now: Date = new Date()): string {
+  return resolveBusinessDate(now, CUTOVER)
 }
 
 export function rangeLabel(range: DirectoryRange): string {
@@ -44,28 +51,30 @@ export function rangeLabel(range: DirectoryRange): string {
     : `${formatBusinessDateShort(range.from)} – ${formatBusinessDateShort(range.to)}`
 }
 
-const calendarDay = new Intl.DateTimeFormat('en-CA', {
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  timeZone: 'Asia/Kolkata',
+const businessDayShort = new Intl.DateTimeFormat('en-IN', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
 })
 
 /**
- * `Today`, `Yesterday`, `3 days ago`, then `12 Oct`, counted in calendar days
- * in Kolkata, never in hours: last night at eleven is yesterday at one in the
- * morning, which counting hours had called "1 days ago".
+ * `Today`, `Yesterday`, `3 days ago`, then `12 Oct`, counted in business days,
+ * never in hours: last night at eleven is still today at one in the morning,
+ * as the timeline beneath it says. Counting calendar days had called that visit
+ * yesterday while the timeline's last dot read Today [owner, 2026-11-30, in
+ * production between midnight and the cutover]; counting hours had called it
+ * "1 days ago".
  */
-export function whenWords(instant: string | null): string {
+export function whenWords(instant: string | null, now: Date = new Date()): string {
   if (instant === null) return 'Not yet'
-  const then = calendarDay.format(new Date(instant))
-  const now = calendarDay.format(new Date())
+  const then = resolveBusinessDate(instant, CUTOVER)
+  const today = todayBusinessDate(now)
   const days = Math.round(
-    (Date.parse(`${now}T00:00:00Z`) - Date.parse(`${then}T00:00:00Z`)) / DAY_MS,
+    (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${then}T00:00:00Z`)) / DAY_MS,
   )
   if (days <= 0) return 'Today'
   if (days === 1) return 'Yesterday'
-  return days < 7 ? `${days} days ago` : shortDate.format(new Date(instant))
+  return days < 7 ? `${days} days ago` : businessDay(instant)
 }
 
 /**
@@ -73,14 +82,22 @@ export function whenWords(instant: string | null): string {
  * did not say what happened today]: `Seen today`, `Seen 3 days ago`,
  * `Seen 12 Oct`.
  */
-export function seenWords(instant: string | null): string {
+export function seenWords(instant: string | null, now: Date = new Date()): string {
   if (instant === null) return 'Not seen yet'
-  const words = whenWords(instant)
+  const words = whenWords(instant, now)
   return /^\d/.test(words) && !words.endsWith('ago')
     ? `Seen ${words}`
     : `Seen ${words.toLowerCase()}`
 }
 
+/** The business day a visit fell on, `13 Nov`: a first visit at half past midnight is the night before's. */
+export function businessDay(instant: string | null): string {
+  return instant
+    ? businessDayShort.format(new Date(`${resolveBusinessDate(instant, CUTOVER)}T00:00:00Z`))
+    : '–'
+}
+
+/** A calendar day in Kolkata, for gold's dates, which are not visits. */
 export function day(instant: string | null): string {
   return instant ? shortDate.format(new Date(instant)) : '–'
 }
@@ -203,7 +220,7 @@ export function CustomerStats({
     ? { spent: row.spend30dPaise, visits: row.visits30d }
     : { spent: row.spendInRangePaise, visits: row.visitsInRange }
   // All time is everything since their first visit, so the column says so.
-  const sinceLabel = row.firstSeenAt ? `Since ${day(row.firstSeenAt)}` : 'All time'
+  const sinceLabel = row.firstSeenAt ? `Since ${businessDay(row.firstSeenAt)}` : 'All time'
 
   const lines: readonly [LucideIcon, string, string, string, number | null][] = [
     [
