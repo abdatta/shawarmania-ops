@@ -202,6 +202,34 @@ create function pg_temp.card(p_order uuid) returns jsonb language sql as $$
 $$;
 
 -- ---------------------------------------------------------------------------
+-- 0. The clock. Section 7 dates an order ten minutes back and its handover six,
+-- and both must fall inside today's business day and the seeded counter shift.
+-- The seed opens that shift a third of the way back to the cutover, so in the
+-- first half hour of the day (04:00-04:30 IST) neither holds and the commands
+-- are refused, correctly. So when less than an hour of the day has passed, the
+-- cutover moves back to an hour ago, which keeps the business date (the seed's
+-- bills for today stay today, and section 9 reads them), and the shift opens
+-- at least half an hour back. The rest of the day nothing moves.
+
+select pg_temp.today() as business_today \gset
+update public.outlets o
+   set business_day_cutover = ((now() - interval '1 hour') at time zone 'Asia/Kolkata')::time
+ where o.id = :'KAL'
+   and now() - ((public.app_business_date(now(), o.business_day_cutover) + o.business_day_cutover)
+                at time zone 'Asia/Kolkata') < interval '1 hour';
+update public.counter_shifts
+   set opened_at = least(opened_at, now() - interval '30 minutes')
+ where id = '90000000-0000-4000-a000-000000000001';
+select is(pg_temp.today(), :'business_today'::date, 'the business date is the one the seed wrote');
+select ok((select s.opened_at <= now() - interval '10 minutes' and s.expires_at > now()
+                  and s.business_date = pg_temp.today()
+                  and public.app_business_date(now() - interval '10 minutes', o.business_day_cutover)
+                      = pg_temp.today()
+             from public.counter_shifts s join public.outlets o on o.id = s.outlet_id
+            where s.id = '90000000-0000-4000-a000-000000000001'),
+  'the seeded shift is open across the last ten minutes of today');
+
+-- ---------------------------------------------------------------------------
 -- 1. The gate, retired, and the shapes.
 
 select is((select enabled from public.change_gates where key = 'delivery-orders'), false,
