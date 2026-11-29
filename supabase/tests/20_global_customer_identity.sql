@@ -262,7 +262,19 @@ select is(
                             'customer_points_for_till', 'customer_gold_spell_at',
                             'customer_gold_eligible', 'customer_gold_grant_at_counter',
                             'customer_directory_require_outlet', 'customer_directory_spell',
-                            'customer_directory_require_reach')),
+                            'customer_directory_require_reach',
+                            -- the-customer-list-sorts-filters-and-picks (#86): the
+                            -- same management path as one list the owner sorts and
+                            -- filters, an opened row's ranks, dishes and days, and
+                            -- Select all. One outlet, authorised by
+                            -- `customer_directory_require_outlet` and reached
+                            -- through `customer_directory_reach`, never from a
+                            -- billing context; campaign history and Select all
+                            -- are the owner's. The two helpers under them are
+                            -- revoked from every client role.
+                            'customer_directory_range', 'customer_directory_browse_set',
+                            'customer_directory_browse', 'customer_directory_browse_ids',
+                            'customer_directory_opened')),
   0::bigint,
   'no customer search, list, count or prefix function exists beyond those argued for');
 

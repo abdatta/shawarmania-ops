@@ -6590,6 +6590,54 @@ export type Database = {
           visits_30d: number
         }[]
       }
+      customer_directory_browse: {
+        Args: { p_offset?: number; p_outlet: string; p_query: Json }
+        Returns: {
+          first_seen_at: string
+          id: string
+          is_member: boolean
+          last_seen_at: string
+          last_sent_at: string
+          member_since: string
+          member_until: string
+          name: string
+          phone: string
+          points_balance: number
+          spend_30d_paise: number
+          spend_all_paise: number
+          spend_in_range_paise: number
+          total: number
+          visits_30d: number
+          visits_all: number
+          visits_in_range: number
+        }[]
+      }
+      customer_directory_browse_ids: {
+        Args: { p_outlet: string; p_query: Json }
+        Returns: string[]
+      }
+      customer_directory_browse_set: {
+        Args: { p_outlet: string; p_query: Json }
+        Returns: {
+          first_seen_at: string
+          id: string
+          is_member: boolean
+          last_seen_at: string
+          last_sent_at: string
+          member_since: string
+          member_until: string
+          name: string
+          phone: string
+          points_balance: number
+          seq: number
+          spend_30d_paise: number
+          spend_all_paise: number
+          spend_in_range_paise: number
+          visits_30d: number
+          visits_all: number
+          visits_in_range: number
+        }[]
+      }
       customer_directory_card: {
         Args: { p_customer: string; p_outlet: string }
         Returns: {
@@ -6628,6 +6676,27 @@ export type Database = {
       customer_directory_may_edit: {
         Args: { p_customer: string; p_outlets: string[] }
         Returns: boolean
+      }
+      customer_directory_opened: {
+        Args: { p_customer: string; p_outlet: string; p_range: Json }
+        Returns: {
+          bill_days: Json
+          editable: boolean
+          favourites: Json
+          granted_by_name: string
+          granted_via: string
+          rank_average: number
+          rank_of: number
+          rank_spent: number
+          rank_visits: number
+        }[]
+      }
+      customer_directory_range: {
+        Args: { p_outlet: string; p_range: Json }
+        Returns: {
+          range_from: string
+          range_to: string
+        }[]
       }
       customer_directory_reach: {
         Args: { p_outlet: string }
