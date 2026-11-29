@@ -1,6 +1,7 @@
 import { ChevronRight, Contact, Search, Star, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 
+import { useChangeGate } from '@/change-gates/context'
 import { EmptyState } from '@/components/layout/empty-state'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
@@ -8,8 +9,6 @@ import { LoadingList, Shimmer } from '@/components/ui/loading'
 import { MemberMark } from '@/components/ui/member-mark'
 import { useAdapters } from '@/data-access'
 import { useOutletScope } from '@/features/outlet-scope'
-import { getPartState, isRenderable } from '@/gates/registry'
-import { useSession } from '@/session/context'
 import {
   DataActionError,
   type DirectoryCustomerCard,
@@ -30,6 +29,7 @@ import { cn } from '@/lib/cn'
 import { formatIndianPhone } from '../../../shared/phone'
 
 import { CustomerCardDialog } from './customer-card-dialog'
+import { useGoldOffered } from './loyalty-offered'
 import { visitsLabel } from './visits-label'
 
 /**
@@ -54,8 +54,41 @@ import { visitsLabel } from './visits-label'
  * Gold, points, visits and spend are each a relationship between a person and
  * a shop, so a list mixing outlets would have every row saying "gold here, not
  * there". With one trading outlet it is a single chip nobody touches.
+ *
+ * **Behind `customer-list-sorts-and-picks`** (the-customer-list-sorts-filters-
+ * and-picks, #86): on, the page is one list the owner sorts, filters and picks
+ * from (`CustomersList`); off, it is this one, the tabs and the card, untouched.
  */
 export function CustomersSurface() {
+  return useChangeGate('customer-list-sorts-and-picks') ? (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-2xl">
+          <LoadingList label="customers" rows={6} blockHeight="h-16" />
+        </div>
+      }
+    >
+      <CustomersList />
+    </Suspense>
+  ) : (
+    <CustomersToday />
+  )
+}
+
+/**
+ * The list in a chunk of its own, fetched only by a page that runs it. The app
+ * ships as one chunk that already sat just under the service worker's 2 MiB
+ * precache limit, and this page alone would have tipped it over; splitting it
+ * changes nothing the counter or kitchen loads, where raising the limit would
+ * change the service worker every tablet runs. It is still precached, so it
+ * opens offline like the rest.
+ */
+const CustomersList = lazy(() =>
+  import('./customers-list').then((module) => ({ default: module.CustomersList })),
+)
+
+/** Today's page: the search, Regulars and Gold, and the card. The gate's off path. */
+function CustomersToday() {
   const { outletId, selector } = useOutletScope()
   const goldOffered = useGoldOffered(outletId)
   /** Regulars first [owner, 2026-09-24]: it is where the owner finds who to make gold. */
@@ -260,35 +293,6 @@ function OutletCustomers({
       )}
     </>
   )
-}
-
-/**
- * Whether this outlet has gold members, from its loyalty rules
- * (a-regular-earns-points-and-gold, [owner, 2026-09-29]). Until those rules are
- * part of the live app, gold is as #57 left it: on.
- */
-function useGoldOffered(outletId: string | null): boolean {
-  const { outlets } = useAdapters()
-  const session = useSession()
-  const loyaltyShown = isRenderable(getPartState('outlet-points'), session.mode)
-  const [read, setRead] = useState<{ outletId: string; on: boolean } | null>(null)
-  useEffect(() => {
-    if (outletId === null || !loyaltyShown) return
-    let active = true
-    void outlets
-      .getLoyaltySettings(outletId)
-      .then((settings) => {
-        if (active) setRead({ outletId, on: settings.goldEnabled })
-      })
-      .catch(() => {
-        if (active) setRead({ outletId, on: true })
-      })
-    return () => {
-      active = false
-    }
-  }, [outlets, outletId, loyaltyShown])
-  if (!loyaltyShown) return true
-  return read?.outletId === outletId ? read.on : true
 }
 
 const MEMBER_ORDERS: readonly (readonly [DirectoryMemberOrder, string])[] = [

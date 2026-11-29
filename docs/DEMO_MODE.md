@@ -250,7 +250,20 @@ gold-only setting is shown in both places as one value. Turn **Gold members** of
 and every gold line disappears from the page, the Customers surface and the
 counter; turn it back on and press **Cancel**. **Kanchrapara** starts all off.
 
-**Then Customers, from Analytics** (#57; one outlet at a time since #62). It opens on
+**Then Customers, from Analytics** (#86, `customer-list-sorts-and-picks`, on in the
+demo). It opens on Kalyani as one list, most recently seen first, each row
+reading *Points · Spent* over the last 30 days and when they were last seen.
+Open **Filter**: pick **Gold** under Members and watch **Gold since** appear
+among the sorts; tap **Spent**, then tap it again to flip it lowest first, and
+read the orange line under the search. **Clear** it. Open *Moumta Ghosh* in
+place: her figures beside all time with their ranks, her three dishes, and her
+bills as a timeline; tap a dot for that day's bill. Correct her name with the
+pencil, in the header. Then **Select**, tick two customers and press
+**Campaign**: New campaign opens with exactly them chosen. To see the page as it
+was, turn **Customer list** off on the demo's Change gates page; the walk below
+is that page.
+
+**Customers with the gate off** (#57; one outlet at a time since #62). It opens on
 Kalyani, with the outlet chips above, and on **Regulars** — everybody seen there in
 the last thirty days, most visits first — and the top of it is *Moumta Ghosh*, the
 most frequent customer and not gold: the owner's obvious candidate. Open her card

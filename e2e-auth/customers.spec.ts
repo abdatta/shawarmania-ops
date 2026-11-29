@@ -67,59 +67,71 @@ async function openFromRegulars(page: Page, name: string) {
   return page.getByTestId('customer-card')
 }
 
-test('the owner finds a regular, and makes them gold and back', async ({ page, request }) => {
-  await setKalyaniGold(request, true)
-  await signIn(page, 'owner')
-  await page.goto(CUSTOMERS_AT_KALYANI('owner'))
+test(
+  'the owner finds a regular, and makes them gold and back',
+  { tag: '@cg-off:customer-list-sorts-and-picks' },
+  async ({ page, request }) => {
+    await setKalyaniGold(request, true)
+    await signIn(page, 'owner')
+    await page.goto(CUSTOMERS_AT_KALYANI('owner'))
 
-  // Regulars first, read from bills — the seed's shared customer is one.
-  await expect(page.getByTestId('tab-regulars')).toHaveAttribute('aria-pressed', 'true')
-  const card = await openFromRegulars(page, SHARED)
-  await expect(card.getByTestId('customer-card-figures')).toContainText('Spent')
-  await expect(card.getByTestId('customer-card-membership')).toContainText('Not a gold member')
+    // Regulars first, read from bills — the seed's shared customer is one.
+    await expect(page.getByTestId('tab-regulars')).toHaveAttribute('aria-pressed', 'true')
+    const card = await openFromRegulars(page, SHARED)
+    await expect(card.getByTestId('customer-card-figures')).toContainText('Spent')
+    await expect(card.getByTestId('customer-card-membership')).toContainText('Not a gold member')
 
-  await card.getByRole('button', { name: 'Upgrade to Gold' }).click()
-  await page.getByRole('button', { name: 'Upgrade to Gold', exact: true }).last().click()
-  // Gold ends on the date its grant stored (#62).
-  await expect(card.getByTestId('customer-card-membership')).toContainText('Gold until')
+    await card.getByRole('button', { name: 'Upgrade to Gold' }).click()
+    await page.getByRole('button', { name: 'Upgrade to Gold', exact: true }).last().click()
+    // Gold ends on the date its grant stored (#62).
+    await expect(card.getByTestId('customer-card-membership')).toContainText('Gold until')
 
-  await card.getByRole('button', { name: 'Close' }).click()
-  await page.getByTestId('tab-members').click()
-  await expect(page.getByTestId('customer-list-members')).toContainText(SHARED)
+    await card.getByRole('button', { name: 'Close' }).click()
+    await page.getByTestId('tab-members').click()
+    await expect(page.getByTestId('customer-list-members')).toContainText(SHARED)
 
-  // Put it back, so the shared stack reads as the seed left it.
-  await page
-    .getByTestId('customer-list-members')
-    .getByRole('button', { name: /Synthetic/ })
-    .click()
-  await page
-    .getByTestId('customer-card')
-    .getByRole('button', { name: 'Remove gold membership' })
-    .click()
-  await page.getByRole('button', { name: 'Remove gold', exact: true }).click()
-  await expect(
-    page.getByTestId('customer-card').getByTestId('customer-card-membership'),
-  ).toContainText('Not a gold member')
-  await setKalyaniGold(request, false)
-})
+    // Put it back, so the shared stack reads as the seed left it.
+    await page
+      .getByTestId('customer-list-members')
+      .getByRole('button', { name: /Synthetic/ })
+      .click()
+    await page
+      .getByTestId('customer-card')
+      .getByRole('button', { name: 'Remove gold membership' })
+      .click()
+    await page.getByRole('button', { name: 'Remove gold', exact: true }).click()
+    await expect(
+      page.getByTestId('customer-card').getByTestId('customer-card-membership'),
+    ).toContainText('Not a gold member')
+    await setKalyaniGold(request, false)
+  },
+)
 
-test('the owner searches by part of a name and sees the match in bold', async ({ page }) => {
-  await signIn(page, 'owner')
-  await page.goto(CUSTOMERS_AT_KALYANI('owner'))
-  await page.getByTestId('customer-search').fill('synthetic')
-  const result = page.getByTestId('customer-search-result')
-  await expect(result).toContainText(SHARED)
-  await expect(result.locator('[data-match]').first()).toHaveText('Synthetic')
-  // The lists step aside while a search is on screen.
-  await expect(page.getByTestId('customer-tabs')).toHaveCount(0)
-})
+test(
+  'the owner searches by part of a name and sees the match in bold',
+  { tag: '@cg-off:customer-list-sorts-and-picks' },
+  async ({ page }) => {
+    await signIn(page, 'owner')
+    await page.goto(CUSTOMERS_AT_KALYANI('owner'))
+    await page.getByTestId('customer-search').fill('synthetic')
+    const result = page.getByTestId('customer-search-result')
+    await expect(result).toContainText(SHARED)
+    await expect(result.locator('[data-match]').first()).toHaveText('Synthetic')
+    // The lists step aside while a search is on screen.
+    await expect(page.getByTestId('customer-tabs')).toHaveCount(0)
+  },
+)
 
-test('a manager meets a customer another outlet also serves as read-only', async ({ page }) => {
-  await signIn(page, 'admin.kalyani')
-  await page.goto(CUSTOMERS_AT_KALYANI('admin'))
+test(
+  'a manager meets a customer another outlet also serves as read-only',
+  { tag: '@cg-off:customer-list-sorts-and-picks' },
+  async ({ page }) => {
+    await signIn(page, 'admin.kalyani')
+    await page.goto(CUSTOMERS_AT_KALYANI('admin'))
 
-  const card = await openFromRegulars(page, SHARED)
-  await expect(card.getByTestId('customer-card-read-only')).toContainText('another outlet')
-  await expect(card.getByRole('button', { name: 'Correct the name' })).toHaveCount(0)
-  await expect(card.getByTestId('customer-card-figures')).toContainText('First visit here')
-})
+    const card = await openFromRegulars(page, SHARED)
+    await expect(card.getByTestId('customer-card-read-only')).toContainText('another outlet')
+    await expect(card.getByRole('button', { name: 'Correct the name' })).toHaveCount(0)
+    await expect(card.getByTestId('customer-card-figures')).toContainText('First visit here')
+  },
+)

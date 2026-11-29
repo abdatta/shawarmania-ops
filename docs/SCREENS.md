@@ -711,6 +711,47 @@ payments and customer only when its row is first opened. The card never
 outgrows the screen: the window gives way first. A change on the card is laid over the rows already on screen rather than
 reloading the list.
 
+**Customers as one list** (#86, behind `customer-list-sorts-and-picks`;
+`the-customer-list-sorts-filters-and-picks`). The tabs and the card give way to
+one list of everybody the outlet has served, with the search and **Billing's
+Filter button**: what is in force reads as one orange line under them with
+**Clear**, and the count line says what the figures cover (*198 customers ·
+figures for last 30 days*). The sheet, top to bottom: **Sort by** (Last visit,
+the default, newest first; Visits; Spent; Points; Avg bill; First visit; and
+**Gold since** only while Members is Gold), one chip per sort that a second tap
+flips, its arrow saying which way; **Figures for** (Last 7, 30 or 90 days, All
+time, or Between dates on two calendars; the last 30 days unless changed),
+which decides what Spent, Visits and Avg bill count everywhere on the page and
+never who is listed; **Members**; **Last visit** with Campaigns' choices,
+Between dates and Not back since included; **Spent** and **Visits** over the
+chosen dates; **Points**; and, for the owner, **Sent a campaign**. Every
+narrowing Campaigns' picker has is here. The search narrows the list rather
+than replacing it, exact matches first, the matched part bold. A row reads
+**Points 36 · Spent ₹3,105** on its top line and, under it, the figure the list
+is sorted by (*Seen yesterday*, *6 visits*, *Avg ₹493*, *Since 16 Oct*, *Gold 1
+Nov*), the sorted label in orange. **A row opens in place**, like a bill on
+Billing, onto: one line of gold (*Gold till 16 Apr*), when they were last seen,
+a star that gives or takes gold behind the card's own question (taking it away
+says who gave it) and a pencil that turns the name **in the row's header** into
+a box, so the name is never shown twice; a table of Spent, Visits and Avg bill
+over the chosen dates beside the same since their first visit (*Since 16 Oct*),
+nothing comparing the two, each with a **Rank** among the outlet's customers
+with a bill in those dates (*#1* to *#9*, then *Top 5%*, *10%*, *25%* or *50%*,
+and a dash in the lower half); their three most-ordered dishes; and their bills
+as a **timeline**, one dot per day billed, sized by what was paid, hollow red
+where every bill was cancelled, the axis orange across the chosen dates, opening
+on those dates and scrolling sideways to older ones. A tapped dot opens that
+day's bills, and only those, as Billing's own rows, with **‹ ›** to step visit to
+visit; a toggle swaps the strip for the plain list. Seen counts calendar days.
+**The owner picks customers for a campaign**: **Select** turns the count line
+into Attendance's pinned selection bar (a tick for everybody the list matches,
+not only the rows loaded, *2 of 198*, **Campaign** with the megaphone, and
+**Cancel**), ticks stay through filter changes, and **Campaign** opens New
+campaign with exactly those customers chosen, handed over in the navigation and
+never in the address; past 5,000 it says to narrow the list. A manager's page
+is the same over their outlets, without Select or Sent a campaign. With the
+gate off the page is the tabs and the card above.
+
 **Team** — every person across all outlets. Create one account at one or
 several outlets, issue a fresh one-time code, correct another person's
 username, deactivate/reactivate, and manage assignments. Every role Add person

@@ -65,9 +65,16 @@ export function Composer({
   onSaved,
   onSubmitted,
   onSay,
+  initialAudience = null,
 }: {
   /** The saved draft, or null for a campaign not saved yet. */
   draft: CampaignDetail | null
+  /**
+   * Customers picked on the Customers list, for a new campaign
+   * (the-customer-list-sorts-filters-and-picks, D11). Only a new campaign
+   * gets one; without it the composer starts with nobody chosen, as ever.
+   */
+  initialAudience?: CampaignAudience | null
   onBack: () => void
   onSaved: (campaign: CampaignDetail) => void
   onSubmitted: (campaign: CampaignDetail) => void
@@ -80,7 +87,9 @@ export function Composer({
   const [id] = useState(() => draft?.id ?? newUuid())
   const [name, setName] = useState(draft?.name ?? '')
   const [body, setBody] = useState(draft?.body ?? '')
-  const [audience, setAudience] = useState<CampaignAudience | null>(draft?.audience ?? null)
+  const [audience, setAudience] = useState<CampaignAudience | null>(
+    draft?.audience ?? initialAudience,
+  )
   const [imageUrl, setImageUrl] = useState<string | null>(draft?.imageUrl ?? null)
   const [previewNamed, setPreviewNamed] = useState(true)
   const [choosing, setChoosing] = useState(false)

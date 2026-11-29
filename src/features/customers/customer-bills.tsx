@@ -80,26 +80,33 @@ export function CustomerBills({ outletId, customerId }: { outletId: string; cust
   )
 }
 
-function BillList({
+/**
+ * The bill list, exported for the Customers list's timeline
+ * (the-customer-list-sorts-filters-and-picks, D10): `given` shows those bills
+ * (a tapped day's) in place of paging the customer's whole history.
+ */
+export function BillList({
   outletId,
   customerId,
   hidden,
+  given,
 }: {
   outletId: string
   customerId: string
   hidden: boolean
+  given?: BillingBillSummary[]
 }) {
   const { billing } = useAdapters()
   const session = useSession()
   /** Null until the first page lands. */
-  const [bills, setBills] = useState<BillingBillSummary[] | null>(null)
+  const [bills, setBills] = useState<BillingBillSummary[] | null>(given ?? null)
   /**
    * Each opened bill's detail, read when its row is first opened and kept, so
    * reopening it reads nothing again. `failed` offers a retry in its place.
    */
   const [details, setDetails] = useState<ReadonlyMap<string, BillingBill | 'failed'>>(new Map())
   /** Where the next page starts; 0 before anything has been read. */
-  const [next, setNext] = useState<number | null>(0)
+  const [next, setNext] = useState<number | null>(given ? null : 0)
   const [failed, setFailed] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [closingIds, setClosingIds] = useState<string[]>([])
@@ -224,7 +231,11 @@ function BillList({
       // the card rather than as more of the card [owner, 2026-10-06]. No
       // scrollbar drawn: a desktop one took its width out of every row, and the
       // cut-off row at the foot already says there is more [owner, 2026-10-06].
-      className="no-scrollbar h-96 min-h-32 overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface-raised p-2"
+      className={
+        given
+          ? 'rounded-xl'
+          : 'no-scrollbar h-96 min-h-32 overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface-raised p-2'
+      }
     >
       {message && (
         <p role="status" className="mb-2 text-sm font-semibold text-danger">

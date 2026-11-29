@@ -6,10 +6,13 @@ import {
   CustomerActionError,
   DIRECTORY_PAGE_SIZE,
   type CustomerDirectoryAdapter,
+  type DirectoryBillDay,
+  type DirectoryBrowseRow,
   type DirectoryCustomerCard,
   type DirectoryCustomerRow,
+  type DirectoryOpened,
 } from '../adapters'
-import type { Database } from '../database.types'
+import type { Database, Json } from '../database.types'
 
 /**
  * The real management customer adapter (a-gold-member-is-a-label): the owner's
@@ -104,6 +107,47 @@ export function createSupabaseCustomerDirectoryAdapter(
       if (error) throw toDirectoryError(error, 'write')
       return toCard(data?.[0])
     },
+
+    // The Customers list (the-customer-list-sorts-filters-and-picks, D12): the
+    // query goes as it is, and the server validates it key by key.
+    async browse(outletId, query, offset) {
+      const { data, error } = await client.rpc('customer_directory_browse', {
+        p_outlet: outletId,
+        p_query: query as unknown as Json,
+        p_offset: offset,
+      })
+      if (error) throw toBrowseError(error)
+      const rows = data ?? []
+      return {
+        rows: rows.slice(0, DIRECTORY_PAGE_SIZE).map(toBrowseRow),
+        next: rows.length > DIRECTORY_PAGE_SIZE ? offset + DIRECTORY_PAGE_SIZE : null,
+        // Every row carries how many matched in all; an empty page matched none.
+        total: rows[0]?.total ?? 0,
+      }
+    },
+
+    async browseIds(outletId, query) {
+      const { data, error } = await client.rpc('customer_directory_browse_ids', {
+        p_outlet: outletId,
+        p_query: query as unknown as Json,
+      })
+      if (error) throw toBrowseError(error)
+      return (data ?? []) as string[]
+    },
+
+    async opened(outletId, customerId, range) {
+      const { data, error } = await client.rpc('customer_directory_opened', {
+        p_outlet: outletId,
+        p_customer: customerId,
+        p_range: range as unknown as Json,
+      })
+      if (error) throw toBrowseError(error)
+      const row = data?.[0]
+      if (!row) {
+        throw new CustomerActionError('not_found', 'That customer is no longer in the directory.')
+      }
+      return toOpened(row)
+    },
   }
 }
 
@@ -122,6 +166,85 @@ function toRow(row: {
     tier: row.is_member ? 'gold' : null,
     memberUntil: row.is_member ? row.member_until : null,
     visits30d: row.visits_30d,
+  }
+}
+
+type BrowseRow = Database['public']['Functions']['customer_directory_browse']['Returns'][number]
+
+function toBrowseRow(row: BrowseRow): DirectoryBrowseRow {
+  return {
+    id: row.id,
+    phone: normalizeIndianPhone(row.phone) ?? row.phone,
+    name: row.name,
+    tier: row.is_member ? 'gold' : null,
+    memberSince: row.is_member ? row.member_since : null,
+    memberUntil: row.is_member ? row.member_until : null,
+    visitsInRange: row.visits_in_range,
+    spendInRangePaise: row.spend_in_range_paise,
+    visits30d: row.visits_30d,
+    spend30dPaise: row.spend_30d_paise,
+    visitsAll: row.visits_all,
+    spendAllPaise: row.spend_all_paise,
+    pointsBalance: row.points_balance,
+    lastSeenAt: row.last_seen_at,
+    firstSeenAt: row.first_seen_at,
+    lastSentAt: row.last_sent_at,
+  }
+}
+
+type OpenedRow = Database['public']['Functions']['customer_directory_opened']['Returns'][number]
+
+function toOpened(row: OpenedRow): DirectoryOpened {
+  const favourites = Array.isArray(row.favourites) ? row.favourites : []
+  const days = Array.isArray(row.bill_days) ? row.bill_days : []
+  return {
+    rank: {
+      spent: row.rank_spent,
+      visits: row.rank_visits,
+      average: row.rank_average,
+      of: row.rank_of,
+    },
+    favourites: favourites.map((dish) => {
+      const entry = dish as { name?: unknown; count?: unknown }
+      return { name: String(entry.name ?? ''), count: Number(entry.count ?? 0) }
+    }),
+    billDays: days.map((day): DirectoryBillDay => {
+      const entry = day as {
+        date?: unknown
+        bills?: unknown
+        paise?: unknown
+        allCancelled?: unknown
+      }
+      return {
+        date: String(entry.date ?? ''),
+        bills: Number(entry.bills ?? 0),
+        paise: Number(entry.paise ?? 0),
+        allCancelled: entry.allCancelled === true,
+      }
+    }),
+    grantedVia:
+      row.granted_via === 'counter' || row.granted_via === 'management' ? row.granted_via : null,
+    grantedByName: row.granted_by_name,
+    editable: row.editable,
+  }
+}
+
+/** The list's refusals, in the page's words. */
+function toBrowseError(error: PostgrestError): CustomerActionError {
+  switch (error.code) {
+    case '42501':
+      return new CustomerActionError('not_permitted', 'Customers are managed from the office.')
+    case 'P0002':
+      return new CustomerActionError('not_found', 'That customer is no longer in the directory.')
+    case '54000':
+      return new CustomerActionError(
+        'too_many',
+        'More than 5,000 customers match. Narrow the list to start a campaign.',
+      )
+    case '22023':
+      return new CustomerActionError('invalid', 'That list could not be read. Clear the filters.')
+    default:
+      return new CustomerActionError('failed', 'The customer directory could not be reached.')
   }
 }
 

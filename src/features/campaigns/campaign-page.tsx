@@ -11,7 +11,12 @@ import { LoadingRegion, Shimmer } from '@/components/ui/loading'
 import { Toast, useToast } from '@/components/ui/toast'
 import { Explain } from '@/components/ui/why'
 import { useAdapters } from '@/data-access'
-import type { CampaignBatchReading, CampaignDetail, CampaignReading } from '@/data-access/campaigns'
+import type {
+  CampaignAudience,
+  CampaignBatchReading,
+  CampaignDetail,
+  CampaignReading,
+} from '@/data-access/campaigns'
 import { formatDayTime } from '@/domain'
 import { cn } from '@/lib/cn'
 
@@ -98,12 +103,19 @@ export function CampaignPage() {
   const composing =
     scheduledHere !== campaignId && (isNew || campaign?.state === 'draft' || adopted === campaignId)
 
+  // Customers picked on the Customers list arrive in the navigation's state,
+  // never in the address (the-customer-list-sorts-filters-and-picks, D11).
+  const handed = isNew
+    ? ((location.state as { audience?: CampaignAudience } | null)?.audience ?? null)
+    : null
+
   if (composing) {
     return (
       <div className="mx-auto max-w-2xl">
         <Composer
           key={composerKey}
           draft={campaign}
+          initialAudience={handed}
           onBack={back}
           onSaved={(saved) => {
             if (current) reading.replace({ ...current, campaign: saved })

@@ -2797,6 +2797,59 @@ export function createSupabaseBillingAdapter(
       }
     },
 
+    async listCustomerBillsOn(outletId, customerId, businessDate) {
+      // `listCustomerBills`' read, narrowed to one business day: the bills a
+      // tapped dot on the customer's timeline opens, and only those
+      // (the-customer-list-sorts-filters-and-picks, D10). Kept beside it rather
+      // than folded into it, so the card's read stays exactly as it was while
+      // the gate can still turn the new list off.
+      const { data, error } = await client
+        .from('bills')
+        .select(
+          'id, bill_number, status, void_kind, recorded_after_shift_end, paid_at, total_paise, payment_method, entry_source, bill_payments(method), biller:profiles!bills_biller_profile_id_fkey(full_name)',
+        )
+        .eq('outlet_id', outletId)
+        .eq('customer_id', customerId)
+        .eq('business_date', businessDate)
+        .order('paid_at', { ascending: false })
+        .order('id', { ascending: false })
+      if (error) throw actionError(error, 'Could not load bills.')
+      const rows = data ?? []
+      const ids = rows.map((row) => row.id)
+      const [effective, labels] = await Promise.all([
+        ids.length === 0
+          ? Promise.resolve({ data: [], error: null })
+          : client.from('effective_bill_payments').select('bill_id, method').in('bill_id', ids),
+        deviceLabelsFor('bill', ids),
+      ])
+      if (effective.error) throw actionError(effective.error, 'Could not load bill payments.')
+      const corrected = effective.data ?? []
+      return rows.map((row): BillingBillSummary => {
+        const fromCorrection = corrected.filter((payment) => payment.bill_id === row.id)
+        const methods =
+          fromCorrection.length > 0
+            ? fromCorrection.map((payment) => payment.method)
+            : row.bill_payments.length > 0
+              ? row.bill_payments.map((payment) => payment.method)
+              : row.payment_method
+                ? [row.payment_method]
+                : []
+        return {
+          id: row.id,
+          billNumber: row.bill_number,
+          status: row.status,
+          voidKind: row.void_kind,
+          recordedAfterShiftEnd: row.recorded_after_shift_end,
+          paymentMethod: methods.length > 1 ? 'mixed' : (methods[0] ?? 'cash'),
+          paidAt: row.paid_at,
+          billerName: joined(row.biller)?.full_name ?? 'Counter operator',
+          tillLabel: labels.get(row.id) ?? null,
+          entrySource: row.entry_source === 'paper' ? 'paper' : 'counter',
+          totalPaise: row.total_paise,
+        }
+      })
+    },
+
     async getBill(billId) {
       return (await readBills({ id: billId, limit: 1 }))[0] ?? null
     },

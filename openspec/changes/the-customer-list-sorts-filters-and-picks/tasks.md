@@ -93,7 +93,7 @@ only with Members: Gold (D3); campaigns are owner only (D4, D11).
   `functions:typecheck`, `npm test`, `contrast`, `build`; the database job up to
   the types diff.
 - [x] 7.2 Look at it in the demo at phone and tablet width, light and dark.
-- [ ] 7.3 Commit (git-commit skill), push `HEAD:stage`, watch Staging to green.
+- [x] 7.3 Commit (git-commit skill), push `HEAD:stage`, watch Staging to green.
 - [ ] 7.4 **PHASE GATE** (ROADMAP #86): the owner approved the list, its sheet,
   an opened row and picking from the demo before it was wired live; with
   `customer-list-sorts-and-picks` on, the owner sorts and filters an outlet's

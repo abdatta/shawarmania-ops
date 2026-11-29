@@ -27,6 +27,11 @@ import {
   type CustomerTier,
   type CustomersAdapter,
   type DirectoryCustomerCard,
+  type DirectoryBillDay,
+  type DirectoryBrowseQuery,
+  type DirectoryBrowseRow,
+  type DirectoryOpened,
+  type DirectoryRange,
   type DirectoryCustomerRow,
   type DirectoryScope,
   type CustomerDirectoryAdapter,
@@ -922,12 +927,15 @@ function personName(profileId: string): string | null {
  */
 export function createMockCustomerDirectoryAdapter(
   customers: DemoCustomers,
-  store: Pick<DemoStore, 'bills' | 'orders'> & Partial<Pick<DemoStore, 'loyaltySettings'>>,
+  store: Pick<DemoStore, 'bills' | 'orders'> &
+    Partial<Pick<DemoStore, 'loyaltySettings' | 'billItems'>>,
   role: AppRole,
   /** The outlets a manager's assignments name. Ignored for the owner. */
   managedOutletIds: readonly string[] = [],
   /** Who a grant or a revocation is recorded against. */
   actorId: string = MEMBERSHIP_SEED_ACTOR,
+  /** The demo's campaign sends, for "Sent a campaign" (the-customer-list-sorts-filters-and-picks). */
+  campaignSends?: { recipients: readonly { customer_id: string; sent_at: string | null }[] },
 ): CustomerDirectoryAdapter {
   // `app_is_owner()` reads everything; `app_outlets_for('franchise_admin')`
   // reads its own; nobody else reads at all.
@@ -1075,6 +1083,254 @@ export function createMockCustomerDirectoryAdapter(
     }
   }
 
+  /**
+   * When a campaign last reached each customer, by anybody's campaign
+   * (the-customer-list-sorts-filters-and-picks, D4). Campaign history is the
+   * owner's (#85), so a manager reads none.
+   */
+  const lastSentAt = (): Map<string, string> => {
+    const latest = new Map<string, string>()
+    if (scope !== null) return latest
+    for (const row of campaignSends?.recipients ?? []) {
+      if (!row.sent_at) continue
+      const held = latest.get(row.customer_id)
+      if (!held || row.sent_at > held) latest.set(row.customer_id, row.sent_at)
+    }
+    return latest
+  }
+
+  /**
+   * The dishes this customer has ordered most here (D9), from the lines of
+   * every settled bill: the older visits' bills as the card builds them, and
+   * the store's own.
+   */
+  const favouritesOf = (profile: DemoCustomerProfile, outletId: string) => {
+    const storeBillIds = new Set(
+      store.bills
+        .filter(
+          (bill) =>
+            bill.outlet_id === outletId &&
+            bill.status === 'settled' &&
+            (bill.customer_id === profile.id ||
+              (bill.customer_id === null && bill.customer_phone === profile.phone)),
+        )
+        .map((bill) => bill.id),
+    )
+    const lines = [
+      ...customers.olderVisits.flatMap((visit, index) =>
+        visit.customerId === profile.id && visit.outletId === outletId && !visit.voided
+          ? olderVisitBill(customers, profile, visit, index).items
+          : [],
+      ),
+      ...(store.billItems ?? []).filter((line) => storeBillIds.has(line.bill_id)),
+    ]
+    const counts = new Map<string, number>()
+    for (const line of lines) {
+      if (line.kind !== 'item') continue
+      counts.set(line.item_name, (counts.get(line.item_name) ?? 0) + line.quantity)
+    }
+    return [...counts.entries()]
+      .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
+      .slice(0, 3)
+      .map(([name, count]) => ({ name, count }))
+  }
+
+  /** The business dates a range covers, both ends included; null for no bound (D2). */
+  const rangeBounds = (range: DirectoryRange): [string | null, string | null] =>
+    range.kind === 'all'
+      ? [null, null]
+      : range.kind === 'last'
+        ? [shiftBusinessDate(customers.today, -(range.days - 1)), customers.today]
+        : [range.from, range.to]
+
+  /** One customer's settled visits here, and the figures a row reads from them. */
+  const browseRow = (
+    profile: DemoCustomerProfile,
+    outletId: string,
+    range: DirectoryRange,
+    pointsOn: boolean,
+    sent: Map<string, string>,
+  ) => {
+    const [from, to] = rangeBounds(range)
+    const counted = visitsAt(profile, outletId).filter((visit) => !visit.voided)
+    const inRange = counted.filter(
+      (visit) =>
+        (from === null || visit.businessDate >= from) && (to === null || visit.businessDate <= to),
+    )
+    const { visits30d, spend30dPaise, lastSeenAt, firstSeenAt } = figures(profile, outletId)
+    const spell = spellHere(profile, outletId)
+    const balance = pointsBalance(customers, outletId, profile.id)
+    const row: DirectoryBrowseRow = {
+      id: profile.id,
+      phone: profile.phone,
+      name: profile.name,
+      tier: spell ? 'gold' : null,
+      memberSince: spell?.grantedAt ?? null,
+      memberUntil: spell?.expiresAt ?? null,
+      visitsInRange: inRange.length,
+      spendInRangePaise: inRange.reduce((sum, visit) => sum + visit.totalPaise, 0),
+      visits30d,
+      spend30dPaise,
+      visitsAll: counted.length,
+      spendAllPaise: counted.reduce((sum, visit) => sum + visit.totalPaise, 0),
+      // A balance an outlet holds is still read after it turns points off.
+      pointsBalance: pointsOn || balance !== 0 ? balance : null,
+      lastSeenAt,
+      firstSeenAt,
+      lastSentAt: sent.get(profile.id) ?? null,
+    }
+    return { profile, row, dates: counted.map((visit) => visit.businessDate).sort() }
+  }
+
+  /**
+   * The list, narrowed and in order, as `customer_directory_browse_set` builds it
+   * (D3–D5, D12): Campaigns' "Last ordered" semantics, exact matches before loose
+   * ones, no value last either way, then the most recent visit and the id.
+   */
+  const browseMatching = (outletId: string, query: DirectoryBrowseQuery): DirectoryBrowseRow[] => {
+    requireOutlet(outletId)
+    if (query.campaigns.kind !== 'any' && scope !== null) {
+      throw new CustomerActionError('not_permitted', 'Campaigns are the owner’s.')
+    }
+    const pointsOn = store.loyaltySettings?.get(outletId)?.pointsEnabled ?? false
+    const parsed = parseCustomerQuery(query.search.trim())
+    const searching = query.search.trim() !== '' && parsed.kind !== 'too-short'
+    const sent = lastSentAt()
+    const today = customers.today
+
+    const matching = reachableProfiles(outletId)
+      .map((profile) => ({
+        ...browseRow(profile, outletId, query.range, pointsOn, sent),
+        strength: searching ? customerMatchStrength(parsed, profile) : 0,
+      }))
+      .filter(({ row, dates, strength }) => {
+        if (strength === null) return false
+        const lastDate = dates.at(-1) ?? null
+        const lv = query.lastVisit
+        if (lv.kind === 'within' || lv.kind === 'not_within') {
+          // As a campaign reads it: on or after today less that many days.
+          const inside = lastDate !== null && lastDate >= shiftBusinessDate(today, -lv.days)
+          if (lv.kind === 'within' ? !inside : inside) return false
+        } else if (lv.kind === 'between') {
+          if (!dates.some((date) => date >= lv.from && date <= lv.to)) return false
+          if (lv.notSince && lastDate !== null && lastDate > lv.to) return false
+        }
+        if (query.spentAtLeastPaise !== null && row.spendInRangePaise < query.spentAtLeastPaise) {
+          return false
+        }
+        const v = query.visits
+        if (v.kind === 'at_least' && row.visitsInRange < v.count) return false
+        if (v.kind === 'at_most' && row.visitsInRange > v.count) return false
+        if (query.points === 'has' && (row.pointsBalance ?? 0) <= 0) return false
+        if (query.points === 'none' && (row.pointsBalance ?? 0) > 0) return false
+        if (query.gold === 'gold' && row.tier !== 'gold') return false
+        if (query.gold === 'not_gold' && row.tier === 'gold') return false
+        const c = query.campaigns
+        if (c.kind === 'never' && row.lastSentAt !== null) return false
+        if (
+          c.kind === 'not_within' &&
+          row.lastSentAt !== null &&
+          Date.parse(row.lastSentAt) >= Date.now() - c.days * 86_400_000
+        ) {
+          return false
+        }
+        return true
+      })
+
+    const time = (value: string | null) => (value === null ? null : Date.parse(value))
+    const key = (row: DirectoryBrowseRow): number | null => {
+      switch (query.sort) {
+        case 'last_visit':
+          return time(row.lastSeenAt)
+        case 'visits':
+          return row.visitsInRange
+        case 'spent':
+          return row.spendInRangePaise
+        case 'points':
+          return row.pointsBalance ?? 0
+        case 'average':
+          return row.visitsInRange > 0
+            ? Math.round(row.spendInRangePaise / row.visitsInRange)
+            : null
+        case 'first_visit':
+          return time(row.firstSeenAt)
+        case 'gold_since':
+          return time(row.memberSince)
+      }
+    }
+    const sign = query.descending ? -1 : 1
+    matching.sort((left, right) => {
+      if (left.strength !== right.strength) return (left.strength ?? 0) - (right.strength ?? 0)
+      const a = key(left.row)
+      const b = key(right.row)
+      if (a !== b) {
+        if (a === null) return 1
+        if (b === null) return -1
+        return sign * (a - b)
+      }
+      return (
+        (right.row.lastSeenAt ?? '').localeCompare(left.row.lastSeenAt ?? '') ||
+        left.row.id.localeCompare(right.row.id)
+      )
+    })
+    return matching.map((entry) => entry.row)
+  }
+
+  /** What an opened row reads (D7–D10), as `customer_directory_opened` answers it. */
+  const openedFor = (
+    outletId: string,
+    customerId: string,
+    range: DirectoryRange,
+  ): DirectoryOpened => {
+    const profile = profileAt(outletId, customerId)
+    const [from, to] = rangeBounds(range)
+    const inRange = (date: string) => (from === null || date >= from) && (to === null || date <= to)
+    // Every customer here with a settled bill in the range, for the ranks.
+    const standing = reachableProfiles(outletId)
+      .map((other) => {
+        const visits = visitsAt(other, outletId).filter(
+          (visit) => !visit.voided && inRange(visit.businessDate),
+        )
+        const spend = visits.reduce((sum, visit) => sum + visit.totalPaise, 0)
+        return { id: other.id, visits: visits.length, spend }
+      })
+      .filter((entry) => entry.visits > 0)
+    const me = standing.find((entry) => entry.id === profile.id)
+    const place = (value: (entry: (typeof standing)[number]) => number) =>
+      me ? 1 + standing.filter((entry) => value(entry) > value(me)).length : null
+
+    const days = new Map<string, DirectoryBillDay>()
+    for (const visit of visitsAt(profile, outletId)) {
+      const day = days.get(visit.businessDate) ?? {
+        date: visit.businessDate,
+        bills: 0,
+        paise: 0,
+        allCancelled: true,
+      }
+      day.bills += 1
+      if (!visit.voided) {
+        day.paise += visit.totalPaise
+        day.allCancelled = false
+      }
+      days.set(visit.businessDate, day)
+    }
+
+    const spell = spellHere(profile, outletId)
+    return {
+      rank: {
+        spent: place((entry) => entry.spend),
+        visits: place((entry) => entry.visits),
+        average: place((entry) => entry.spend / entry.visits),
+        of: standing.length,
+      },
+      favourites: favouritesOf(profile, outletId),
+      billDays: [...days.values()].sort((left, right) => left.date.localeCompare(right.date)),
+      grantedVia: spell?.grantedVia ?? null,
+      grantedByName: spell ? personName(spell.grantedBy) : null,
+      editable: mayRename(profile),
+    }
+  }
+
   return {
     async list(outletId, which, offset, order = 'newest') {
       requireOutlet(outletId)
@@ -1215,6 +1471,35 @@ export function createMockCustomerDirectoryAdapter(
         spell.revokedBy = actorId
       }
       return card(profile, outletId)
+    },
+
+    // The Customers list (the-customer-list-sorts-filters-and-picks): every
+    // figure derived here, as the rest of this adapter derives them.
+    async browse(outletId, query, offset) {
+      const matching = browseMatching(outletId, query)
+      const start = Math.max(0, Math.trunc(offset))
+      const end = start + DIRECTORY_PAGE_SIZE
+      return {
+        rows: matching.slice(start, end),
+        next: end < matching.length ? end : null,
+        total: matching.length,
+      }
+    },
+
+    async browseIds(outletId, query) {
+      if (scope !== null) {
+        throw new CustomerActionError('not_permitted', 'Campaigns are the owner’s.')
+      }
+      const ids = browseMatching(outletId, query).map((row) => row.id)
+      if (ids.length > 5000) {
+        throw new CustomerActionError('too_many', 'More than 5,000 customers. Narrow the list.')
+      }
+      return ids
+    },
+
+    async opened(outletId, customerId, range) {
+      requireOutlet(outletId)
+      return openedFor(outletId, customerId, range)
     },
   }
 }

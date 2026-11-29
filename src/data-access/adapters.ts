@@ -2312,6 +2312,17 @@ export interface BillingAdapter {
    * rung in between.
    */
   listCustomerBills(outletId: string, customerId: string, offset: number): Promise<CustomerBillPage>
+  /**
+   * One customer's bills at one outlet on one business day, as the same
+   * summaries (the-customer-list-sorts-filters-and-picks, design D10): what a
+   * tapped dot on their bill timeline opens, and nothing else. Newest first by
+   * the moment paid, then id.
+   */
+  listCustomerBillsOn(
+    outletId: string,
+    customerId: string,
+    businessDate: string,
+  ): Promise<BillingBillSummary[]>
   getBill(billId: string): Promise<BillingBill | null>
   voidBill(billId: string, reason: string): Promise<BillingBill>
   /**
@@ -3061,6 +3072,134 @@ export interface CustomerDirectoryAdapter {
   /** Gold at this outlet, for any customer it has served (design D4). */
   grantMembership(outletId: string, customerId: string): Promise<DirectoryCustomerCard>
   revokeMembership(outletId: string, customerId: string): Promise<DirectoryCustomerCard>
+  /**
+   * One page of the Customers list (the-customer-list-sorts-filters-and-picks,
+   * design D1–D6, D12): everybody this outlet has served, narrowed and ordered
+   * by `query`, twenty from `offset`, with how many match in all. Every figure
+   * is derived when read. A campaign narrowing is the owner's alone and is
+   * refused to anybody else.
+   */
+  browse(
+    outletId: string,
+    query: DirectoryBrowseQuery,
+    offset: number,
+  ): Promise<DirectoryBrowsePage>
+  /**
+   * Every customer `query` matches, in the list's order, for Select all. The
+   * owner's alone, because picking an audience is; past 5,000 (what a campaign
+   * accepts) it refuses with `too_many` rather than cut the list short.
+   */
+  browseIds(outletId: string, query: DirectoryBrowseQuery): Promise<string[]>
+  /**
+   * What a row shows once opened, read once when it opens (design D7–D10):
+   * where they stand here over `range`, their three most-ordered dishes, every
+   * day they were billed here, how their gold was given, and whether this
+   * reader may rename them.
+   */
+  opened(outletId: string, customerId: string, range: DirectoryRange): Promise<DirectoryOpened>
+}
+
+/**
+ * The business dates Spent, Visits and Avg bill count, both ends included
+ * (design D2): the last so many business dates here, today included; all time;
+ * or between two dates. Points are a balance and never windowed.
+ */
+export type DirectoryRange =
+  { kind: 'last'; days: number } | { kind: 'all' } | { kind: 'between'; from: string; to: string }
+
+/**
+ * The list's orders (design D3). Every one exists on every customer except
+ * `gold_since`, which the page offers only while the list shows members.
+ */
+export type DirectorySort =
+  'last_visit' | 'visits' | 'spent' | 'points' | 'average' | 'first_visit' | 'gold_since'
+
+/**
+ * What the Customers list is narrowed and ordered by: a superset of a campaign
+ * audience's narrowings (`CampaignAudience`), with Spent and Visits counted over
+ * `range` (design D4).
+ */
+export interface DirectoryBrowseQuery {
+  range: DirectoryRange
+  sort: DirectorySort
+  descending: boolean
+  /** Campaigns' "Last ordered", with its semantics: Between dates and Not back since included. */
+  lastVisit:
+    | { kind: 'any' }
+    | { kind: 'within' | 'not_within'; days: number }
+    | { kind: 'between'; from: string; to: string; notSince: boolean }
+  /** Over the range. */
+  spentAtLeastPaise: number | null
+  /** Over the range. */
+  visits: { kind: 'any' } | { kind: 'at_least' | 'at_most'; count: number }
+  points: 'any' | 'has' | 'none'
+  gold: 'any' | 'gold' | 'not_gold'
+  /** Campaigns' "Sent a campaign": the owner's alone. */
+  campaigns: { kind: 'any' } | { kind: 'never' } | { kind: 'not_within'; days: number }
+  /** A name, or digits of the number, by the directory's rules; under three of either it narrows nothing. */
+  search: string
+}
+
+/** One customer as the list shows them, and what their opened row's figures need. */
+export interface DirectoryBrowseRow {
+  id: string
+  phone: string
+  name: string | null
+  /** Gold here now; null at an outlet with gold off. */
+  tier: CustomerTier | null
+  /** When the gold in force here was given, and when it ends. */
+  memberSince: string | null
+  memberUntil: string | null
+  /** Over the query's range. One settled bill is one visit; voids count for nothing. */
+  visitsInRange: number
+  spendInRangePaise: number
+  /** The last thirty business dates here, for the opened row when the range is all time. */
+  visits30d: number
+  spend30dPaise: number
+  /** Since their first visit here. */
+  visitsAll: number
+  spendAllPaise: number
+  /** Their balance here; null where the outlet has points off and the balance is nought. */
+  pointsBalance: number | null
+  lastSeenAt: string | null
+  firstSeenAt: string | null
+  /** When a campaign last reached them, by anybody's campaign; null for a manager. */
+  lastSentAt: string | null
+}
+
+export interface DirectoryBrowsePage {
+  rows: DirectoryBrowseRow[]
+  next: number | null
+  /** How many customers the query matches in all. */
+  total: number
+}
+
+/** A business day a customer was billed here: how many bills, what was paid, and whether all were cancelled. */
+export interface DirectoryBillDay {
+  date: string
+  bills: number
+  /** Settled bills only; a cancelled bill pays nothing. */
+  paise: number
+  allCancelled: boolean
+}
+
+/** What a row shows once opened (`CustomerDirectoryAdapter.opened`). */
+export interface DirectoryOpened {
+  /**
+   * Their place here on each figure among customers with a settled bill in the
+   * range, 1 the highest; null with no bill in the range. `of` is how many had
+   * one. The page says it as #1–#9 or a step (design D8).
+   */
+  rank: { spent: number | null; visits: number | null; average: number | null; of: number }
+  /** Their most-ordered dishes here, all time, by quantity: at most three. */
+  favourites: { name: string; count: number }[]
+  /** Every day they were billed here, oldest first. */
+  billDays: DirectoryBillDay[]
+  /** How the gold in force here was given, and by whom. Null when not gold here. */
+  grantedVia: 'management' | 'counter' | null
+  grantedByName: string | null
+  /** Whether this reader may correct the name (`DirectoryCustomerCard.editable`). */
+  editable: boolean
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

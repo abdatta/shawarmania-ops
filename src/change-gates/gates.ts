@@ -115,6 +115,22 @@ export const CHANGE_GATES = {
     roundTrip:
       'none: a capitalised name is ordinary text in the fields the off path already writes and reads; nothing is queued or stored in a new shape',
   },
+  /**
+   * #86: Customers is one list the owner sorts and filters like Bills, with
+   * Points and Spent on every row; a row opens in place onto the customer's
+   * figures, rank, favourite dishes and a bill timeline, with the name and gold
+   * changed there; and customers picked from the list start a campaign
+   * (the-customer-list-sorts-filters-and-picks, design D1–D14). Off, the page
+   * is today's Regulars and Gold tabs and the card over the page.
+   */
+  'customer-list-sorts-and-picks': {
+    kind: 'change',
+    code: 'CL',
+    change: 'the-customer-list-sorts-filters-and-picks',
+    retireBy: '2027-03-15',
+    roundTrip:
+      'none: the on path persists only through the rename, gold and campaign-draft writes the off path already makes and reads',
+  },
 } as const satisfies Record<string, ChangeGateDeclaration>
 
 export type ChangeGateKey = keyof typeof CHANGE_GATES

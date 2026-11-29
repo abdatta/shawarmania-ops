@@ -2757,6 +2757,46 @@ export function createMockBillingAdapter(
       }
     },
 
+    async listCustomerBillsOn(outletId, customerId, businessDate) {
+      requireManager(outletId)
+      // The same bills `listCustomerBills` pages, narrowed to one business day:
+      // what a tapped dot on the customer's bill timeline opens
+      // (the-customer-list-sorts-filters-and-picks, D10).
+      const history = loyalty?.customerHistory?.(outletId, customerId)
+      return [
+        ...store.bills
+          .filter(
+            (bill) =>
+              bill.outlet_id === outletId &&
+              bill.business_date === businessDate &&
+              (bill.customer_id === customerId ||
+                (bill.customer_id === null &&
+                  history?.phone != null &&
+                  bill.customer_phone === history.phone)),
+          )
+          .map((row) => billView(row)),
+        ...(history?.older ?? [])
+          .filter(({ bill }) => bill.business_date === businessDate)
+          .map(({ bill, items }) => billViewOf(bill, items)),
+      ]
+        .sort(
+          (left, right) =>
+            right.paidAt.localeCompare(left.paidAt) || right.id.localeCompare(left.id),
+        )
+        .map((bill) => ({
+          id: bill.id,
+          billNumber: bill.billNumber,
+          status: bill.status,
+          voidKind: bill.voidKind,
+          recordedAfterShiftEnd: bill.recordedAfterShiftEnd ?? false,
+          paymentMethod: bill.paymentMethod,
+          paidAt: bill.paidAt,
+          billerName: bill.billerName,
+          tillLabel: bill.tillLabel,
+          totalPaise: bill.totalPaise,
+        }))
+    },
+
     async getBill(billId) {
       const row = store.bills.find((bill) => bill.id === billId)
       if (!row) {

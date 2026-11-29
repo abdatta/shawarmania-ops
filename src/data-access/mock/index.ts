@@ -301,6 +301,7 @@ export function createMockAdapters(
       role,
       assignedOutlets(persona.assignments),
       persona.profile.id,
+      data.campaigns,
     ),
     expenses: createMockExpensesAdapter(
       store,
