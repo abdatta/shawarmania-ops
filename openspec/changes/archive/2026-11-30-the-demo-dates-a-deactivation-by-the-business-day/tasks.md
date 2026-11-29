@@ -30,4 +30,6 @@
 - [x] 4.2 `features/attendance/deactivate-then-leave.test.tsx`: switched off at 02:00, noted on the business day before and not listed the day after. Fails with 4.1's screen change reverted (listed, no note); passes with it.
 - [x] 4.3 Spec delta: one added requirement in `attendance-and-location`. `docs/SCREENS.md`: the 02:00 switch-off is noted on the day it belongs to.
 - [x] 4.4 `npm run build` (which typechecks), `npm run lint`, and the three touched test files once (96 tests). In the built demo at 02:11 IST, inside the window: Demo Helper deactivated from Team reads *Deactivated · 19 Nov* there and *Prep · deactivated* on tonight's roll-call, business day 18 November. No further sweep or full run, on the owner's word; the push to `stage` runs the rest.
-- [ ] 4.5 After the Promote: a person deactivated late at night reads *deactivated* on that night's roll-call. Nobody has to stage it; it shows the first time it happens.
+- [x] 4.5 After the Promote: a person deactivated late at night reads *deactivated* on that night's roll-call. Nobody has to stage it; it shows the first time it happens.
+
+  _(Waived, 30 November, the owner: nobody can say when somebody will next be deactivated late at night in production, and the night case is already pinned by the clock-fixed tests in 4.2 and walked in the built demo at 02:11 IST in 4.4. Staging would prove nothing those do not.)_

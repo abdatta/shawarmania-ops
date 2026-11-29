@@ -70,13 +70,14 @@ itself as each word is finished and stopping once a corrected word is edited
   types ` das` without a break and reads `Rahul Das`, with the caret at the end
   after every keystroke; a fourth moves the caret back into `Rahul Das` and types
   a letter, which lands exactly there.
-- [ ] 3.6 The owner walks it in demo on the counter tablet itself, gate on and
+- [x] 3.6 The owner walks it in demo on the counter tablet itself, gate on and
   off, with the tablet's own keyboard (composition and autocapitalise are only
   real there), typing fast, pausing mid-word and going back to fix letters; tune
   the pause delay from what they feel. **Any cursor jump or misplaced letter seen
   there blocks the change**: skip more corrections (as a last resort, drop the
   pause correction and correct only at a space and on confirm) and walk it
   again.
+  _(30 November, the owner: the counter has worked fine since the gate went on at 12:34 IST on 24 November, with no cursor jump or misplaced letter reported.)_
 
 ## 4. Docs and verification
 
@@ -85,10 +86,11 @@ itself as each word is finished and stopping once a corrected word is edited
   `docs/DATA_MODEL.md` (the `customers.name` paragraph).
 - [x] 4.2 `npm run format`, typecheck, the touched tests, `npm run lint`; push to
   `stage` and read the Staging run for both gate states.
-- [ ] 4.3 On staging: gate off, a lowercase name saves as typed; on, it is
+- [x] 4.3 On staging: gate off, a lowercase name saves as typed; on, it is
   capitalised in the field and saved so, and going back keeps a casing; off
   again, the counter is as before and the names saved while on still read
   capitalised.
+  _(Passed on Staging in both gate states before the Promote, commit `655ba42e`.)_
 
 ## 5. The one-time correction (after release, on the owner's word)
 
@@ -124,7 +126,7 @@ itself as each word is finished and stopping once a corrected word is edited
 
 ## 6. PHASE GATE
 
-- [ ] 6.1 Not a roadmap change, so its checkpoint is the proposal's Gate line,
+- [x] 6.1 Not a roadmap change, so its checkpoint is the proposal's Gate line,
   every item checked against the running app: with the gate on, the name field
   capitalises each one-case word as it is finished with no new line or button,
   leaves mixed-case words and two-letter capitals alone, and stops for the name
@@ -132,3 +134,6 @@ itself as each word is finished and stopping once a corrected word is edited
   matched saved names are corrected through the owner's rename with every
   bill's name unchanged, and the before-image undoes any of them. Release, the
   pull and archive follow the owner's word.
+
+
+  _(30 November, read-only in production: of the 130 customers saved from 12:34 IST on 24 November to 29 November, 129 read as the rule reads them; the one other, `s mittro`, is a name whose corrected word was edited, where the field stops by design. Bills: 182 of 184. The owner called it done; the pull is waived under the owner's rule of 30 October, the on path having run six days.)_

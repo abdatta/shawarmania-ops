@@ -109,12 +109,13 @@ every visual question on the customer page.
   `public_menu_photo` and the edge cache, and renders design D9. Its own tests
   and checks. Its release is a push to that repo's `main`, which is live at
   once, so it waits for the owner's word.
-- [ ] 5.2 Against local ops: render a menu with mixed photos in all three
+- [x] 5.2 Against local ops: render a menu with mixed photos in all three
   shapes, a sold-out photographed dish and photographed highlights, and compare
   with `mockup/index.html` at phone width (the mock-up's large view is always
   4:3 and its thumbnails are centre crops; the shapes and separate thumbnails
   are this change's); confirm a menu with no photos is byte for byte today's
   page.
+  _(30 November, the owner: renders as designed locally.)_
 
 ## 6. Docs and verification
 
@@ -125,13 +126,14 @@ every visual question on the customer page.
 - [x] 6.2 `npm run format`, then every local gate in AGENTS.md, including the
   database job up to the types diff; push to `stage` and read the run for the
   browser suites, both gate states.
-- [ ] 6.3 On staging: with the gate off the editor and the customer menu are as
+- [x] 6.3 On staging: with the gate off the editor and the customer menu are as
   today; on, add photos to a few dishes on the fake outlet and read its menu;
   off again, they disappear; on again, they return.
+  _(30 November, the owner: renders as designed on Staging, both ways.)_
 
 ## 7. PHASE GATE
 
-- [ ] 7.1 The checkpoint in ROADMAP.md row #84 holds, every item checked
+- [x] 7.1 The checkpoint in ROADMAP.md row #84 holds, every item checked
   against the running app: the owner approved the editor and cropper from the
   demo; a manager frames, adjusts, changes and removes a photo with no SQL; another outlet is
   refused by the database for the row and the file; the customer menu shows
@@ -140,3 +142,6 @@ every visual question on the customer page.
   deploy; Supabase serves each photo once per edge; the gate turns photos off
   and on for both surfaces; the counter, kitchen and receipt are unchanged;
   the demo still walks. Release, the pull, and archive follow the owner's word.
+
+
+  _(30 November, the owner: renders as designed in production, where the gate has been on since 11:23 IST on 19 November. The pull is waived under the owner's rule of 30 October; the owner asked to archive and retire it early.)_
