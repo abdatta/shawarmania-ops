@@ -1371,8 +1371,7 @@ export interface MenuPhotoUpload {
 }
 
 /**
- * Dish photos (#84), behind the `dish-photos` change gate. Kept apart from the
- * menu rows on purpose: a photo never changes the menu the counter reads.
+ * Dish photos (#84). Kept apart from the menu rows on purpose: a photo never changes the menu the counter reads.
  */
 export interface MenuPhotoAdapter {
   /** The outlet's photographed dishes, removed dishes left out. */
@@ -1380,7 +1379,7 @@ export interface MenuPhotoAdapter {
   /**
    * Upload the files, then set the dish's photo. `onProgress` hears each file
    * as it lands, `(done, total)`. Refused for a biller, another outlet, a
-   * removed dish, and while the gate is off.
+   * removed dish.
    */
   setPhoto(
     itemId: string,
@@ -1394,7 +1393,7 @@ export interface MenuPhotoAdapter {
 export interface MenuAdapter {
   /** Item ordering and outlet-local highlights (#68), rendered through its part gate. */
   presentation?: MenuPresentationAdapter
-  /** Dish photos (#84), rendered only while `dish-photos` is on. Absent where not yet built. */
+  /** Dish photos (#84). Absent where not yet built. */
   photos?: MenuPhotoAdapter
   /**
    * The outlet's menu, categories in sort order with their items in sort order.

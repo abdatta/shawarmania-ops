@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { DataAdapters, MenuPhotoUpload } from '@/data-access/adapters'
 import { AdaptersContext } from '@/data-access/adapters-context'
@@ -11,13 +11,13 @@ import { personaFixtures } from '@/data-access/mock/fixtures/personas'
 import { SessionContext } from '@/session/context'
 import type { Session } from '@/session/session'
 import { deriveSessionScope } from '@/session/session'
-import { ChangeGatesForTest, describeChangeGate } from '@/test/change-gates'
 
 import { MenuSurface } from './menu-surface'
 
 /**
  * The Photo field in the dish editor and the row thumbnails
- * (a-dish-can-show-its-photo, task 2.4), in both states of `dish-photos`. The
+ * (a-dish-can-show-its-photo, task 2.4). `dish-photos` is retired, so they are
+ * always there. The
  * canvas work is the image module's and tested there; here it is stood in for,
  * so these tests are about what the editor does with it.
  */
@@ -75,16 +75,14 @@ function manager(): Session {
   } as Session
 }
 
-function renderMenu(on: boolean, adapters: DataAdapters = createMockAdapters('franchise_admin')) {
+function renderMenu(adapters: DataAdapters = createMockAdapters('franchise_admin')) {
   render(
     <MemoryRouter>
-      <ChangeGatesForTest on={{ 'dish-photos': on }}>
-        <SessionContext.Provider value={manager()}>
-          <AdaptersContext.Provider value={adapters}>
-            <MenuSurface />
-          </AdaptersContext.Provider>
-        </SessionContext.Provider>
-      </ChangeGatesForTest>
+      <SessionContext.Provider value={manager()}>
+        <AdaptersContext.Provider value={adapters}>
+          <MenuSurface />
+        </AdaptersContext.Provider>
+      </SessionContext.Provider>
     </MemoryRouter>,
   )
   return { adapters, user: userEvent.setup() }
@@ -118,38 +116,26 @@ const upload = (): MenuPhotoUpload => ({
   source: { key: '8'.repeat(64), format: 'webp', blob: new Blob(['s']) },
 })
 
-describeChangeGate('dish-photos', (on) => {
-  it(
-    on ? 'shows the Photo field in the dish editor' : 'leaves the dish editor as it was',
-    async () => {
-      const { user, adapters } = renderMenu(on)
-      const list = vi.spyOn(adapters.menu.photos!, 'listPhotos')
-      const sheet = await openClassic(user)
-      expect(within(sheet).queryByTestId('menu-photo-field') !== null).toBe(on)
-      if (!on) expect(list).not.toHaveBeenCalled()
-    },
-  )
-
-  it(on ? 'shows a row thumbnail for a photographed dish' : 'shows no row thumbnails', async () => {
-    const adapters = createMockAdapters('franchise_admin')
-    await adapters.menu.photos!.setPhoto(MENU_ITEM_CLASSIC_ID, upload())
-    renderMenu(on, adapters)
-    await screen.findByTestId('menu-list')
-    if (on) {
-      expect(await screen.findByTestId(`menu-photo-row-${MENU_ITEM_CLASSIC_ID}`)).toBeVisible()
-      expect(document.querySelectorAll('[data-testid^="menu-photo-row-"]')).toHaveLength(1)
-    } else {
-      expect(screen.queryByTestId(`menu-photo-row-${MENU_ITEM_CLASSIC_ID}`)).toBeNull()
-      expect(screen.queryByRole('button', { name: 'Photo of Classic Chicken Shawarma' })).toBeNull()
-    }
+describe('dish photos', () => {
+  it('shows the Photo field in the dish editor', async () => {
+    const { user } = renderMenu()
+    const sheet = await openClassic(user)
+    expect(within(sheet).getByTestId('menu-photo-field')).toBeInTheDocument()
   })
 
-  if (!on) return
+  it('shows a row thumbnail for a photographed dish', async () => {
+    const adapters = createMockAdapters('franchise_admin')
+    await adapters.menu.photos!.setPhoto(MENU_ITEM_CLASSIC_ID, upload())
+    renderMenu(adapters)
+    await screen.findByTestId('menu-list')
+    expect(await screen.findByTestId(`menu-photo-row-${MENU_ITEM_CLASSIC_ID}`)).toBeVisible()
+    expect(document.querySelectorAll('[data-testid^="menu-photo-row-"]')).toHaveLength(1)
+  })
 
   it('opens a saved photo enlarged from its row, and switches to the thumbnail', async () => {
     const adapters = createMockAdapters('franchise_admin')
     const saved = await adapters.menu.photos!.setPhoto(MENU_ITEM_CLASSIC_ID, upload())
-    const { user } = renderMenu(true, adapters)
+    const { user } = renderMenu(adapters)
     await screen.findByTestId('menu-list')
 
     await user.click(
@@ -179,7 +165,7 @@ describeChangeGate('dish-photos', (on) => {
   })
 
   it('adds a photo: a dashed tile with Add, the two framings shown, saved after the dish', async () => {
-    const { user, adapters } = renderMenu(true)
+    const { user, adapters } = renderMenu()
     const set = vi.spyOn(adapters.menu.photos!, 'setPhoto')
     const update = vi.spyOn(adapters.menu, 'updateItemWithCategory')
     const sheet = await openClassic(user)
@@ -204,7 +190,7 @@ describeChangeGate('dish-photos', (on) => {
   })
 
   it('adds a photo to a dish being created', async () => {
-    const { user, adapters } = renderMenu(true)
+    const { user, adapters } = renderMenu()
     const set = vi.spyOn(adapters.menu.photos!, 'setPhoto')
     await screen.findByTestId('menu-list')
     await user.click(screen.getByTestId('add-menu-item'))
@@ -231,7 +217,7 @@ describeChangeGate('dish-photos', (on) => {
   it('adjusts a saved photo at its saved framing, sending only the two small files', async () => {
     const adapters = createMockAdapters('franchise_admin')
     await adapters.menu.photos!.setPhoto(MENU_ITEM_CLASSIC_ID, upload())
-    const { user } = renderMenu(true, adapters)
+    const { user } = renderMenu(adapters)
     const set = vi.spyOn(adapters.menu.photos!, 'setPhoto')
     const sheet = await openClassic(user)
 
@@ -254,7 +240,7 @@ describeChangeGate('dish-photos', (on) => {
   it('changes a saved photo for a new one', async () => {
     const adapters = createMockAdapters('franchise_admin')
     await adapters.menu.photos!.setPhoto(MENU_ITEM_CLASSIC_ID, upload())
-    const { user } = renderMenu(true, adapters)
+    const { user } = renderMenu(adapters)
     const set = vi.spyOn(adapters.menu.photos!, 'setPhoto')
     const sheet = await openClassic(user)
     expect(within(sheet).getByRole('button', { name: 'Change' })).toBeVisible()
@@ -270,7 +256,7 @@ describeChangeGate('dish-photos', (on) => {
   it('removes a photo on Save', async () => {
     const adapters = createMockAdapters('franchise_admin')
     await adapters.menu.photos!.setPhoto(MENU_ITEM_CLASSIC_ID, upload())
-    const { user } = renderMenu(true, adapters)
+    const { user } = renderMenu(adapters)
     const sheet = await openClassic(user)
 
     await user.click(within(sheet).getByRole('button', { name: 'Remove' }))
@@ -284,7 +270,7 @@ describeChangeGate('dish-photos', (on) => {
   })
 
   it('discards a picked photo on Cancel', async () => {
-    const { user, adapters } = renderMenu(true)
+    const { user, adapters } = renderMenu()
     const set = vi.spyOn(adapters.menu.photos!, 'setPhoto')
     await openClassic(user)
     await pickAndFrame(user)
@@ -298,7 +284,7 @@ describeChangeGate('dish-photos', (on) => {
   })
 
   it('keeps the new price when the photo fails, says so, and retries', async () => {
-    const { user, adapters } = renderMenu(true)
+    const { user, adapters } = renderMenu()
     const sheet = await openClassic(user)
     await pickAndFrame(user)
     const price = within(sheet).getByLabelText('Price (₹)')

@@ -98,7 +98,6 @@ const MESSAGES: Record<string, string> = {
   stale_edit: 'This account changed while you were editing it. Review the latest details.',
   account_inactive: 'Reactivate this account before issuing a link.',
   account_active: 'Deactivate this person before marking them as left.',
-  not_available: 'Mark as left is not available here yet. Reload the page.',
   owner_access_in_database:
     'Owner access is changed only in the database. Ask for it to be done there.',
   left_username_held:

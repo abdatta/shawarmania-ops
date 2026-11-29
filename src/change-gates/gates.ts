@@ -86,21 +86,6 @@ export const CHANGE_GATES = {
     roundTrip: 'none: the probe changes nothing but its code in the build stamp',
   },
   /**
-   * #84: a manager frames a dish's photo in the Menu editor (a large photo in
-   * 4:3, 1:1 or 4:5 and a separate square thumbnail), and the customer menu
-   * shows it and opens it large (a-dish-can-show-its-photo, design D1–D9). Off,
-   * Menu has no photo field and the customer menu shows no photos. Photos live
-   * in their own table and bucket, so the counter's menu never changes.
-   */
-  'dish-photos': {
-    kind: 'change',
-    code: 'DP',
-    change: 'a-dish-can-show-its-photo',
-    retireBy: '2027-02-15',
-    roundTrip:
-      'none: the off path never reads menu_item_photos or the menu-photos bucket; photos wait untouched for the gate to return',
-  },
-  /**
    * A new customer's name is capitalised word by word in the counter's name
    * field as each word is finished, and the field stops correcting once the
    * biller edits a word it corrected (a-customer-name-is-capitalised, design
@@ -145,6 +130,9 @@ export const CHANGE_GATE_KEYS = Object.keys(CHANGE_GATES) as ChangeGateKey[]
  * not tombstoned: they are unique among live gates only.
  */
 export const RETIRED_CHANGE_GATES: readonly string[] = [
+  // retire-dish-photos: a manager frames a dish's photo in Menu, and the
+  // customer menu shows it and opens it large.
+  'dish-photos',
   // retire-deactivate-then-leave: a deactivated person moves to Deactivated,
   // Remove is offered only there, and attendance stops after their day.
   'deactivate-then-leave',

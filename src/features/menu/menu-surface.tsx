@@ -1,7 +1,6 @@
 import { Ban, Check, Share2, Sparkles, UtensilsCrossed } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 
-import { useChangeGate } from '@/change-gates/context'
 import { ConfirmDialog } from '@/components/layout/confirm-dialog'
 import { EmptyState } from '@/components/layout/empty-state'
 import { FormSheet } from '@/components/layout/form-sheet'
@@ -83,8 +82,7 @@ function OutletMenuSurface({
     ? adapter.presentation
     : undefined
   // Dish photos (#84): off, the editor and the rows are exactly as before.
-  const photosOn = useChangeGate('dish-photos')
-  const photos = photosOn ? adapter.photos : undefined
+  const photos = adapter.photos
   const [menu, setMenu] = useState<MenuCategoryWithItems[] | null>(null)
   const [highlights, setHighlights] = useState<MenuHighlights | null>(null)
   const [error, setError] = useState<string | null>(null)

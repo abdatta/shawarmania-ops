@@ -10,7 +10,7 @@ import { createSupabaseMenuAdapter } from '../src/data-access/supabase-adapters/
  * a manager adds, adjusts, changes and removes a photo through the app; the
  * files land under the outlet's folder and the replaced ones go; another
  * outlet's manager is refused by storage and by the database; and the menu the
- * counter reads does not change. Holds only with `dish-photos` on.
+ * counter reads does not change.
  */
 
 const KAL = '00000000-0000-4000-a000-000000000001'
@@ -85,7 +85,7 @@ async function openEditor(page: Page) {
   return sheet
 }
 
-test('a manager adds, adjusts, changes and removes a dish photo, and another outlet cannot touch it @cg-on:dish-photos', async ({
+test('a manager adds, adjusts, changes and removes a dish photo, and another outlet cannot touch it', async ({
   page,
 }) => {
   if (!['127.0.0.1', 'localhost'].includes(new URL(url).hostname))

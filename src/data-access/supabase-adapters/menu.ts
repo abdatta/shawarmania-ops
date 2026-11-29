@@ -130,7 +130,7 @@ export function createSupabaseMenuAdapter(
   }
 
   return {
-    // Dish photos (#84): rendered only while dish-photos is on.
+    // Dish photos (#84).
     photos: createSupabaseMenuPhotoAdapter(client),
     presentation: {
       async readHighlights(outletId) {

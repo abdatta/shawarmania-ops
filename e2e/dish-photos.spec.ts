@@ -5,13 +5,10 @@ import { expect, test } from './test'
 /**
  * Dish photos in the demo (a-dish-can-show-its-photo, task 2.5): a manager
  * frames, re-frames, changes and removes a dish's photo in the Menu editor.
- * Every assertion holds only with `dish-photos` on.
  *
  * The photos are drawn by the page's own canvas and picked as JPEG files, so
  * the real decoder, cropper and encoder run end to end.
  */
-
-const ON = { tag: '@cg-on:dish-photos' }
 
 /** A camera-like JPEG of a given size, drawn in the page. */
 async function photo(page: Page, width: number, height: number, hue = 24) {
@@ -79,7 +76,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByTestId('menu-list')).toBeVisible()
 })
 
-test('adds a photo in each shape, adjusts, changes and removes it', ON, async ({ page }) => {
+test('adds a photo in each shape, adjusts, changes and removes it', async ({ page }) => {
   const shapes = [
     ['Classic Chicken Shawarma', 'Wide, 4:3', 4 / 3, [2400, 1800]],
     ['Paneer Shawarma', 'Square, 1:1', 1, [2000, 1500]],
@@ -144,7 +141,7 @@ test('adds a photo in each shape, adjusts, changes and removes it', ON, async ({
   await expect(page.locator('[data-testid^="menu-photo-row-"]')).toHaveCount(2)
 })
 
-test('Cancel discards a picked photo', ON, async ({ page }) => {
+test('Cancel discards a picked photo', async ({ page }) => {
   const sheet = await openEditor(page, 'Classic Chicken Shawarma')
   await pick(page, await photo(page, 1600, 1200))
   await frame(page)
@@ -155,41 +152,37 @@ test('Cancel discards a picked photo', ON, async ({ page }) => {
   await expect(again.getByTestId('menu-photo-empty')).toBeVisible()
 })
 
-test(
-  'frames the thumbnail separately and keeps it through a later Adjust',
-  ON,
-  async ({ page }) => {
-    let sheet = await openEditor(page, 'Classic Chicken Shawarma')
-    await pick(page, await photo(page, 2400, 1800))
-    await page.getByRole('button', { name: 'Frame the thumbnail separately ›' }).click()
-    await expect(page.getByTestId('cropper-title')).toHaveText('Thumbnail')
-    await page.getByTestId('crop-stage').focus()
-    for (const key of ['+', '+', '+', 'ArrowRight']) await page.keyboard.press(key)
-    await page.getByRole('button', { name: 'Done' }).click()
-    await expect(page.getByTestId('photo-cropper')).toBeHidden()
-    await save(sheet)
+test('frames the thumbnail separately and keeps it through a later Adjust', async ({ page }) => {
+  let sheet = await openEditor(page, 'Classic Chicken Shawarma')
+  await pick(page, await photo(page, 2400, 1800))
+  await page.getByRole('button', { name: 'Frame the thumbnail separately ›' }).click()
+  await expect(page.getByTestId('cropper-title')).toHaveText('Thumbnail')
+  await page.getByTestId('crop-stage').focus()
+  for (const key of ['+', '+', '+', 'ArrowRight']) await page.keyboard.press(key)
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByTestId('photo-cropper')).toBeHidden()
+  await save(sheet)
 
-    // Moving the large frame on Adjust leaves the thumbnail as the manager framed it.
-    sheet = await openEditor(page, 'Classic Chicken Shawarma')
-    await sheet.getByRole('button', { name: 'Adjust' }).click()
-    await expect(page.getByTestId('crop-thumbnail')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Change the thumbnail ›' })).toBeVisible()
-    await page.getByTestId('crop-stage').focus()
-    await page.keyboard.press('+')
-    await page.getByRole('button', { name: 'Done' }).click()
-    await save(sheet)
+  // Moving the large frame on Adjust leaves the thumbnail as the manager framed it.
+  sheet = await openEditor(page, 'Classic Chicken Shawarma')
+  await sheet.getByRole('button', { name: 'Adjust' }).click()
+  await expect(page.getByTestId('crop-thumbnail')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Change the thumbnail ›' })).toBeVisible()
+  await page.getByTestId('crop-stage').focus()
+  await page.keyboard.press('+')
+  await page.getByRole('button', { name: 'Done' }).click()
+  await save(sheet)
 
-    // Saved and reopened, it is still the manager's; Match the photo puts the
-    // dashed square back.
-    sheet = await openEditor(page, 'Classic Chicken Shawarma')
-    await sheet.getByRole('button', { name: 'Adjust' }).click()
-    await page.getByRole('button', { name: 'Change the thumbnail ›' }).click()
-    await page.getByRole('button', { name: 'Match the photo' }).click()
-    await expect(page.getByTestId('crop-thumbnail')).toBeVisible()
-  },
-)
+  // Saved and reopened, it is still the manager's; Match the photo puts the
+  // dashed square back.
+  sheet = await openEditor(page, 'Classic Chicken Shawarma')
+  await sheet.getByRole('button', { name: 'Adjust' }).click()
+  await page.getByRole('button', { name: 'Change the thumbnail ›' }).click()
+  await page.getByRole('button', { name: 'Match the photo' }).click()
+  await expect(page.getByTestId('crop-thumbnail')).toBeVisible()
+})
 
-test('a failed upload keeps the dish’s other edits and retries', ON, async ({ page, context }) => {
+test('a failed upload keeps the dish’s other edits and retries', async ({ page, context }) => {
   const sheet = await openEditor(page, 'Classic Chicken Shawarma')
   await pick(page, await photo(page, 1600, 1200))
   await frame(page)
@@ -208,7 +201,7 @@ test('a failed upload keeps the dish’s other edits and retries', ON, async ({ 
   await expect(page.locator('li', { hasText: 'Classic Chicken Shawarma' })).toContainText('₹199')
 })
 
-test('frames by touch: one finger moves, two fingers zoom', ON, async ({ page }, testInfo) => {
+test('frames by touch: one finger moves, two fingers zoom', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'tablet', 'touch is the tablet project’s')
   await openEditor(page, 'Classic Chicken Shawarma')
   await pick(page, await photo(page, 2400, 1800))
@@ -270,35 +263,31 @@ for (const viewport of [
   { name: 'tablet', width: 1080, height: 810 },
 ]) {
   for (const theme of ['light', 'dark']) {
-    test(
-      `the editor and cropper on ${viewport.name} in ${theme}`,
-      ON,
-      async ({ page }, testInfo) => {
-        await page.setViewportSize(viewport)
-        await page.evaluate((value) => localStorage.setItem('shawarmania.theme', value), theme)
-        await page.reload()
-        await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
-        const sheet = await openEditor(page, 'Classic Chicken Shawarma')
-        await pick(page, await photo(page, 2400, 1800))
-        // Nothing spills past the screen's edges in the cropper.
-        for (const id of ['crop-stage', 'cropper-title']) {
-          const box = (await page.getByTestId(id).boundingBox())!
-          expect(box.x).toBeGreaterThanOrEqual(0)
-          expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1)
-        }
-        await expect(page.getByRole('button', { name: 'Done' })).toBeInViewport()
-        await expect(page.getByRole('group', { name: 'Shape' })).toBeInViewport()
-        await testInfo.attach(`cropper-${viewport.name}-${theme}`, {
-          body: await page.screenshot(),
-          contentType: 'image/png',
-        })
-        await frame(page)
-        await expect(sheet.getByTestId('menu-photo-preview')).toBeInViewport()
-        await testInfo.attach(`editor-${viewport.name}-${theme}`, {
-          body: await page.screenshot(),
-          contentType: 'image/png',
-        })
-      },
-    )
+    test(`the editor and cropper on ${viewport.name} in ${theme}`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      await page.evaluate((value) => localStorage.setItem('shawarmania.theme', value), theme)
+      await page.reload()
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+      const sheet = await openEditor(page, 'Classic Chicken Shawarma')
+      await pick(page, await photo(page, 2400, 1800))
+      // Nothing spills past the screen's edges in the cropper.
+      for (const id of ['crop-stage', 'cropper-title']) {
+        const box = (await page.getByTestId(id).boundingBox())!
+        expect(box.x).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1)
+      }
+      await expect(page.getByRole('button', { name: 'Done' })).toBeInViewport()
+      await expect(page.getByRole('group', { name: 'Shape' })).toBeInViewport()
+      await testInfo.attach(`cropper-${viewport.name}-${theme}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      await frame(page)
+      await expect(sheet.getByTestId('menu-photo-preview')).toBeInViewport()
+      await testInfo.attach(`editor-${viewport.name}-${theme}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
   }
 }
