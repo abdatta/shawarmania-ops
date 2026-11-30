@@ -11,5 +11,7 @@
 
 ## 2. Gate
 
-- [ ] 2.1 Typecheck and the touched test file locally; pushed to `stage`,
+- [x] 2.1 Typecheck and the touched test file locally; pushed to `stage`,
   Staging green, and the staging build carries the commit.
+  _(Staging run 46383683970 green on `d523105a`; promoted 30 November, Deploy
+  run 46385977776 green. Archived on the owner's word once live.)_
