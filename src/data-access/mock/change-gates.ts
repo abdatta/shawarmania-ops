@@ -53,13 +53,6 @@ const WORDS: Record<
     offMeans: 'PB is not in the build code.',
     changeNumber: 75,
   },
-  'customer-names-capitalised': {
-    title: 'Customer names capitalised',
-    onMeans:
-      'The counter capitalises a new customer’s name in the box as it is typed, and stops for that name once the biller edits a word it corrected.',
-    offMeans: 'The counter saves a new customer’s name exactly as typed, as today.',
-    changeNumber: null,
-  },
   'customer-list-sorts-and-picks': {
     title: 'Customer list',
     onMeans:

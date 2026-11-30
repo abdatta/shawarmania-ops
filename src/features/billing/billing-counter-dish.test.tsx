@@ -265,15 +265,15 @@ describe('BillingCounter with the dish ticks on', () => {
     question = screen.getByRole('dialog', { name: 'Receipt and points' })
     for (const digit of '9000000000')
       await person.click(within(question).getByRole('button', { name: digit }))
-    await person.type(await within(question).findByPlaceholderText(/name/i), 'Payment customer')
+    await person.type(await within(question).findByPlaceholderText(/name/i), 'Payment Customer')
     await person.click(within(question).getByTestId('customer-confirm'))
     const tender = screen.getByRole('dialog', { name: 'Record payment' })
-    expect(within(tender).getByTestId('checkout-customer')).toHaveTextContent('Payment customer')
+    expect(within(tender).getByTestId('checkout-customer')).toHaveTextContent('Payment Customer')
     await person.click(within(tender).getByRole('button', { name: 'Cash' }))
     await person.click(within(tender).getByRole('button', { name: 'Paid' }))
     expect(settleBill.mock.calls[0]![0]).toMatchObject({
       customerPhone: '+919000000000',
-      customerName: 'Payment customer',
+      customerName: 'Payment Customer',
       payments: [{ method: 'cash', amountPaise: 13500 }],
     })
   })
@@ -328,7 +328,7 @@ describe('BillingCounter with the dish ticks on', () => {
     const question = await screen.findByRole('dialog', { name: 'Receipt and points' })
     for (const digit of '9000000000')
       await person.click(within(question).getByRole('button', { name: digit }))
-    await person.type(await within(question).findByPlaceholderText(/name/i), 'Late number')
+    await person.type(await within(question).findByPlaceholderText(/name/i), 'Late Number')
     await person.click(within(question).getByTestId('customer-confirm'))
     let tender = screen.getByRole('dialog', { name: 'Record payment' })
     await person.click(within(tender).getByRole('button', { name: 'Cash' }))
@@ -340,7 +340,7 @@ describe('BillingCounter with the dish ticks on', () => {
     )
     expect(revise).toHaveBeenCalledTimes(1)
     expect(revise.mock.calls[0]![1]).toMatchObject({
-      customerName: 'Late number',
+      customerName: 'Late Number',
       customerPhone: '+919000000000',
     })
     tender = screen.getByRole('dialog', { name: 'Record payment' })
@@ -1142,14 +1142,14 @@ describe('BillingCounter with the dish ticks on', () => {
     expect(screen.getByTestId('customer-row')).toHaveTextContent('Demo Customer · no number')
 
     await person.click(screen.getByRole('button', { name: 'Mayonnaise Chicken Shawarma' }))
-    await identifyCustomer(person, '9000000222', 'Updated customer')
+    await identifyCustomer(person, '9000000222', 'Updated Customer')
     await person.click(screen.getByTestId('save-order'))
 
     await waitFor(() => expect(reviseOrder).toHaveBeenCalledTimes(1))
     expect(reviseOrder).toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining({
-        customerName: 'Updated customer',
+        customerName: 'Updated Customer',
         customerPhone: '+919000000222',
         lines: expect.arrayContaining([
           expect.objectContaining({ menuItemId: MENU_ITEM_MAYO_ID, quantity: 1 }),
@@ -1169,7 +1169,7 @@ describe('BillingCounter with the dish ticks on', () => {
     await person.click(within(updated).getByRole('button', { name: /More actions/ }))
     await person.click(within(updated).getByRole('menuitem', { name: 'Customer' }))
     const details = await screen.findByRole('dialog', { name: /^Customer for Order .104$/ })
-    await waitFor(() => expect(details).toHaveTextContent('Updated customer'))
+    await waitFor(() => expect(details).toHaveTextContent('Updated Customer'))
     await person.click(within(details).getByRole('button', { name: 'Done' }))
     expect(within(updated).getByText('Mayonnaise Chicken Shawarma')).toBeInTheDocument()
 
@@ -1214,12 +1214,12 @@ describe('BillingCounter with the dish ticks on', () => {
     for (const digit of '9000000333') {
       await person.click(within(dialog).getByRole('button', { name: digit }))
     }
-    await person.type(await within(dialog).findByPlaceholderText(/name/i), 'Card customer')
+    await person.type(await within(dialog).findByPlaceholderText(/name/i), 'Card Customer')
     await person.click(within(dialog).getByTestId('customer-confirm'))
     await waitFor(() => expect(reviseOrder).toHaveBeenCalledTimes(1))
     expect(reviseOrder).toHaveBeenLastCalledWith(
       expect.any(String),
-      expect.objectContaining({ customerName: 'Card customer', customerPhone: '+919000000333' }),
+      expect.objectContaining({ customerName: 'Card Customer', customerPhone: '+919000000333' }),
     )
     await waitFor(() => expect(docked()).not.toBeInTheDocument())
 
@@ -1380,7 +1380,7 @@ describe('BillingCounter with the dish ticks on', () => {
     }
     // The lookup never answers, so the dialog reads as a number nobody has used
     // — indistinguishable from a miss, which is the requirement.
-    await person.type(await within(dialog).findByPlaceholderText(/name/i), 'Waiting directory')
+    await person.type(await within(dialog).findByPlaceholderText(/name/i), 'Waiting Directory')
     await person.click(within(dialog).getByTestId('customer-confirm'))
     await person.click(screen.getByTestId('save-order'))
 

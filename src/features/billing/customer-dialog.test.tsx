@@ -7,7 +7,6 @@ import {
   type CustomerIdentity,
   type PartialPhoneMatch,
 } from '@/data-access/adapters'
-import { ChangeGatesForTest, describeChangeGate } from '@/test/change-gates'
 
 import { CustomerDialog, type CustomerSelection } from './customer-dialog'
 
@@ -32,8 +31,6 @@ function open(
     selection?: CustomerSelection | null
     /** What this outlet has served, which the fake `suggest` below narrows. */
     served?: readonly CustomerIdentity[]
-    /** `customer-names-capitalised`, where a test turns it; off otherwise. */
-    namesCapitalised?: boolean
   } = {},
 ) {
   const onChoose = vi.fn()
@@ -52,16 +49,14 @@ function open(
     return best ? { customer: best, otherMatches: matching.length - 1 } : null
   })
   render(
-    <ChangeGatesForTest on={{ 'customer-names-capitalised': options.namesCapitalised ?? false }}>
-      <CustomerDialog
-        open
-        selection={options.selection ?? null}
-        lookup={lookup}
-        suggest={suggest}
-        onClose={onClose}
-        onChoose={onChoose}
-      />
-    </ChangeGatesForTest>,
+    <CustomerDialog
+      open
+      selection={options.selection ?? null}
+      lookup={lookup}
+      suggest={suggest}
+      onClose={onClose}
+      onChoose={onChoose}
+    />,
   )
   return { onChoose, onClose, lookup, suggest, person: userEvent.setup() }
 }
@@ -171,10 +166,10 @@ describe('CustomerDialog', () => {
     expect(field).toHaveAttribute('autocorrect', 'off')
     expect(field).toHaveAttribute('spellcheck', 'false')
 
-    // And what is typed is carried exactly as typed — title-casing in code
-    // mangles the names this counter actually serves.
-    await person.type(field, 'md rahim')
-    expect(field).toHaveValue('md rahim')
+    // A word in mixed case, or two capitals, is carried exactly as typed:
+    // blanket title-casing mangles the names this counter actually serves.
+    await person.type(field, "MD d'Souza")
+    expect(field).toHaveValue("MD d'Souza")
   })
 
   it('saves on Enter, so the number never needs the button', async () => {
@@ -466,42 +461,34 @@ describe('CustomerDialog', () => {
   A new customer's name capitalised in the field as each word is finished
   (a-customer-name-is-capitalised). The keystroke-level rules and the cursor
   guards are pinned in `use-capitalising-name.test.tsx`; these are the dialog
-  saving what its field shows, in both states of the gate.
+  saving what its field shows.
 */
-describeChangeGate('customer-names-capitalised', (on) => {
+describe('a new customer’s name', () => {
   /** Long enough for the field's pause to finish the last word. */
   const PAUSE = { timeout: 3000 }
 
   async function newCustomer() {
-    const opened = open({ namesCapitalised: on })
+    const opened = open()
     await tap(opened.person, '9000000999')
     const field = await screen.findByPlaceholderText<HTMLInputElement>(NEW_NAME)
     return { ...opened, field }
   }
 
-  it(
-    on ? 'capitalises rahul das in the field and saves it so' : 'saves rahul das as typed',
-    async () => {
-      const { person, onChoose, field } = await newCustomer()
+  it('capitalises rahul das in the field and saves it so', async () => {
+    const { person, onChoose, field } = await newCustomer()
 
-      await person.type(field, 'rahul das')
-      if (on) {
-        expect(field).toHaveValue('Rahul das')
-        await waitFor(() => expect(field).toHaveValue('Rahul Das'), PAUSE)
-      } else {
-        await new Promise((resolve) => setTimeout(resolve, 1200))
-        expect(field).toHaveValue('rahul das')
-      }
-      await person.type(field, ' ')
-      await person.click(screen.getByRole('button', { name: 'Save' }))
+    await person.type(field, 'rahul das')
+    expect(field).toHaveValue('Rahul das')
+    await waitFor(() => expect(field).toHaveValue('Rahul Das'), PAUSE)
+    await person.type(field, ' ')
+    await person.click(screen.getByRole('button', { name: 'Save' }))
 
-      expect(onChoose).toHaveBeenCalledExactlyOnceWith({
-        kind: 'identified',
-        phone: '+919000000999',
-        name: on ? 'Rahul Das' : 'rahul das',
-      })
-    },
-  )
+    expect(onChoose).toHaveBeenCalledExactlyOnceWith({
+      kind: 'identified',
+      phone: '+919000000999',
+      name: 'Rahul Das',
+    })
+  })
 
   it('leaves initials and mixed case as typed', async () => {
     const { person, onChoose, field } = await newCustomer()
@@ -511,7 +498,7 @@ describeChangeGate('customer-names-capitalised', (on) => {
     expect(onChoose).toHaveBeenCalledExactlyOnceWith({
       kind: 'identified',
       phone: '+919000000999',
-      name: on ? "MD Rahim McKenzie d'Souza" : "MD rahim McKenzie d'Souza",
+      name: "MD Rahim McKenzie d'Souza",
     })
   })
 
@@ -519,7 +506,7 @@ describeChangeGate('customer-names-capitalised', (on) => {
     const { person, onChoose, field } = await newCustomer()
 
     await person.type(field, 'SANJAY')
-    if (on) await waitFor(() => expect(field).toHaveValue('Sanjay'), PAUSE)
+    await waitFor(() => expect(field).toHaveValue('Sanjay'), PAUSE)
     await person.type(field, '{Backspace>5/}ANJAY das')
     await new Promise((resolve) => setTimeout(resolve, 1200))
     expect(field).toHaveValue('SANJAY das')
@@ -555,7 +542,7 @@ describeChangeGate('customer-names-capitalised', (on) => {
   })
 
   it('keeps a matched customer’s order label as typed', async () => {
-    const { person, onChoose } = open({ namesCapitalised: on, lookup: vi.fn(async () => UNNAMED) })
+    const { person, onChoose } = open({ lookup: vi.fn(async () => UNNAMED) })
 
     await tap(person, '9000000102')
     await person.type(await screen.findByPlaceholderText('Name (optional)'), 'window seat')

@@ -86,21 +86,6 @@ export const CHANGE_GATES = {
     roundTrip: 'none: the probe changes nothing but its code in the build stamp',
   },
   /**
-   * A new customer's name is capitalised word by word in the counter's name
-   * field as each word is finished, and the field stops correcting once the
-   * biller edits a word it corrected (a-customer-name-is-capitalised, design
-   * D1–D4). Off, the counter saves the name exactly as typed. The cursor never
-   * moves: a correction that cannot promise that is skipped.
-   */
-  'customer-names-capitalised': {
-    kind: 'change',
-    code: 'NC',
-    change: 'a-customer-name-is-capitalised',
-    retireBy: '2027-02-28',
-    roundTrip:
-      'none: a capitalised name is ordinary text in the fields the off path already writes and reads; nothing is queued or stored in a new shape',
-  },
-  /**
    * #86: Customers is one list the owner sorts and filters like Bills, with
    * Points and Spent on every row; a row opens in place onto the customer's
    * figures, rank, favourite dishes and a bill timeline, with the name and gold
@@ -130,6 +115,9 @@ export const CHANGE_GATE_KEYS = Object.keys(CHANGE_GATES) as ChangeGateKey[]
  * not tombstoned: they are unique among live gates only.
  */
 export const RETIRED_CHANGE_GATES: readonly string[] = [
+  // retire-customer-names-capitalised: the counter capitalises a new customer's
+  // name in the box as each word is finished.
+  'customer-names-capitalised',
   // retire-dish-photos: a manager frames a dish's photo in Menu, and the
   // customer menu shows it and opens it large.
   'dish-photos',

@@ -202,15 +202,15 @@ describe('BillingCounter', () => {
     question = screen.getByRole('dialog', { name: 'Receipt and points' })
     for (const digit of '9000000000')
       await person.click(within(question).getByRole('button', { name: digit }))
-    await person.type(await within(question).findByPlaceholderText(/name/i), 'Payment customer')
+    await person.type(await within(question).findByPlaceholderText(/name/i), 'Payment Customer')
     await person.click(within(question).getByTestId('customer-confirm'))
     const tender = screen.getByRole('dialog', { name: 'Record payment' })
-    expect(within(tender).getByTestId('checkout-customer')).toHaveTextContent('Payment customer')
+    expect(within(tender).getByTestId('checkout-customer')).toHaveTextContent('Payment Customer')
     await person.click(within(tender).getByRole('button', { name: 'Cash' }))
     await person.click(within(tender).getByRole('button', { name: 'Paid' }))
     expect(settleBill.mock.calls[0]![0]).toMatchObject({
       customerPhone: '+919000000000',
-      customerName: 'Payment customer',
+      customerName: 'Payment Customer',
       payments: [{ method: 'cash', amountPaise: 13500 }],
     })
   })
@@ -265,7 +265,7 @@ describe('BillingCounter', () => {
     const question = await screen.findByRole('dialog', { name: 'Receipt and points' })
     for (const digit of '9000000000')
       await person.click(within(question).getByRole('button', { name: digit }))
-    await person.type(await within(question).findByPlaceholderText(/name/i), 'Late number')
+    await person.type(await within(question).findByPlaceholderText(/name/i), 'Late Number')
     await person.click(within(question).getByTestId('customer-confirm'))
     let tender = screen.getByRole('dialog', { name: 'Record payment' })
     await person.click(within(tender).getByRole('button', { name: 'Cash' }))
@@ -277,7 +277,7 @@ describe('BillingCounter', () => {
     )
     expect(revise).toHaveBeenCalledTimes(1)
     expect(revise.mock.calls[0]![1]).toMatchObject({
-      customerName: 'Late number',
+      customerName: 'Late Number',
       customerPhone: '+919000000000',
     })
     tender = screen.getByRole('dialog', { name: 'Record payment' })
@@ -928,7 +928,7 @@ describe('BillingCounter', () => {
     }
     // The lookup never answers, so the dialog reads as a number nobody has used
     // — indistinguishable from a miss, which is the requirement.
-    await person.type(await within(dialog).findByPlaceholderText(/name/i), 'Waiting directory')
+    await person.type(await within(dialog).findByPlaceholderText(/name/i), 'Waiting Directory')
     await person.click(within(dialog).getByTestId('customer-confirm'))
     await person.click(screen.getByTestId('save-order'))
 

@@ -1,7 +1,6 @@
 import { Coins, Delete, TriangleAlert, UserRoundCheck, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-import { useChangeGate } from '@/change-gates/context'
 import { ConfirmDialog } from '@/components/layout/confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -189,13 +188,10 @@ function OpenCustomerDialog({
     selection?.kind === 'identified' ? selection.name : suggestedName,
   )
   /*
-    The toggle point of `customer-names-capitalised`
-    (a-customer-name-is-capitalised, design D4). Off, the name field below is
-    exactly as it was; on, a new customer's name is capitalised in the field as
-    each word is finished. The hook is always called, as hooks must be, and is
-    only wired in on the on path.
+    A new customer's name is capitalised in the field as each word is finished
+    (a-customer-name-is-capitalised, design D4). The hook is always called, as
+    hooks must be, and wired onto the field only for a new customer's name.
   */
-  const namesCapitalised = useChangeGate('customer-names-capitalised')
   const capitalising = useCapitalisingName(name, setName)
   const [lookedUp, setLookedUp] = useState<LookedUp | null>(null)
   const [suggested, setSuggested] = useState<{
@@ -353,13 +349,9 @@ function OpenCustomerDialog({
       return
     }
     if (canonical === null) return
-    if (namesCapitalised) {
-      // The name the field shows, with its last word finished: capitalised as
-      // typed, or exactly as shown once the biller has gone back over a word.
-      onChoose({ kind: 'identified', phone: canonical, name: capitalising.savedName() })
-      return
-    }
-    onChoose({ kind: 'identified', phone: canonical, name: name.trim() })
+    // The name the field shows, with its last word finished: capitalised as
+    // typed, or exactly as shown once the biller has gone back over a word.
+    onChoose({ kind: 'identified', phone: canonical, name: capitalising.savedName() })
   }
 
   return (
@@ -625,8 +617,7 @@ function OpenCustomerDialog({
 
                   So on 2026-11-22 the owner asked for names capitalised, keeping
                   the reason the old rule existed, and on 2026-11-23 settled how
-                  (a-customer-name-is-capitalised, behind
-                  `customer-names-capitalised`): for a new customer the field
+                  (a-customer-name-is-capitalised): for a new customer the field
                   capitalises each word in place as it is finished, at a space,
                   a pause or confirm, with no line or button added. A word typed
                   in mixed case (`McKenzie`, `d'Souza`) or two capitals (`MD`)
@@ -634,7 +625,7 @@ function OpenCustomerDialog({
                   meant; and once the biller edits a word the field corrected,
                   it corrects nothing more and saves exactly what it shows. The
                   cursor never moves: a correction that cannot promise that is
-                  skipped. The off path below is the field as it was.
+                  skipped.
                 */
                 autoCapitalize="words"
                 autoCorrect="off"
@@ -644,8 +635,8 @@ function OpenCustomerDialog({
                 placeholder={nameRequired ? 'Enter New Customer’s Name' : 'Name (optional)'}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                // The on path: the same value, through the capitalising field.
-                {...(namesCapitalised && nameRequired ? capitalising.field : {})}
+                // A new customer's name: the same value, through the capitalising field.
+                {...(nameRequired ? capitalising.field : {})}
               />
             </>
           )}

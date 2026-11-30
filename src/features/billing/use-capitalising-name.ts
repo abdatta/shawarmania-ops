@@ -5,8 +5,7 @@ import { capitalisedName, capitalisedWord, isWordSpace } from '@/domain'
 
 /**
  * The counter's name field, capitalising a new customer's name as each word is
- * finished (a-customer-name-is-capitalised, design D2). The on path of
- * `customer-names-capitalised`; the off path is the field as it always was.
+ * finished (a-customer-name-is-capitalised, design D2).
  *
  * **A word is finished** when a space is typed after it, when the biller
  * pauses, or when the box is confirmed. The field then shows `capitalisedWord`
