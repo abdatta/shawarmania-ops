@@ -28,9 +28,11 @@ its own, and no migration in the code half. Counter runtime.
 - [x] 1.4 `docs/` (SCREENS, DATA_MODEL) and the code comments no longer call the
   behaviour gated; a `## MODIFIED Requirements` delta for `counter-billing`
   drops the gate sentences and the gate-off scenario.
-- [ ] 1.5 The local gates; the database and browser suites on Staging.
-- [ ] 1.6 Release: push to `stage`, Staging green, the owner promotes. The row is
+- [x] 1.5 The local gates; the database and browser suites on Staging.
+  _(Staging run 46372233216 green on `3d2e4fc1`.)_
+- [x] 1.6 Release: push to `stage`, Staging green, the owner promotes. The row is
   left on.
+  _(Promoted 30 November, Deploy run 46381237065 green; `main` at `3d2e4fc1`.)_
 
 ## 2. Wait for every tablet
 
