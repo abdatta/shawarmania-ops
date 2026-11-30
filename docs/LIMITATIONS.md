@@ -300,8 +300,19 @@ This keeps the billing screen minimal and ships the counter faster. All three ex
 - **Per-outlet sequential `bill_number` from day one.** A sequence cannot be retrofitted over existing rows — printing and GST both need it, and this is the one that would genuinely hurt to add late.
 - **`customer_phone` is captured**, so digital receipts work later with no backfill.
 
+**GST is stated, not charged** (#87, behind `tax-invoice`). Prices include GST,
+so the counter still writes `no_tax` and adds nothing; a registered outlet's
+online receipt states the GST its total includes, read from the stored total and
+the outlet's registration. Its edges are deliberate: **one rate per
+registration**, applied to the whole bill; **no B2B invoice** (no buyer GSTIN, no
+e-invoice); **bill numbers are unique per outlet, not per GSTIN**, which is the
+same thing while one outlet trades under the LLP and needs an outlet prefix on
+the printed number before a second does; and **no GST report or export** — the
+accountant works from the bills and the statement.
+
 Tracked as two remaining backlog items, `bill-thermal-printing` and
-`bill-gst-breakup`, in [`openspec/todos/`](../openspec/todos/README.md).
+`bill-gst-breakup` (now only tax added on top of a price, per-line rates and
+reports), in [`openspec/todos/`](../openspec/todos/README.md).
 `bill-digital-share` was promoted into #54 and deleted; what it did not answer
 became `bill-receipt-delivery`.
 

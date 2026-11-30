@@ -1,0 +1,58 @@
+{
+  "split": [
+    {
+      "name": "an ordinary bill",
+      "totalPaise": 57000,
+      "rateBp": 500,
+      "taxablePaise": 54286,
+      "cgstPaise": 1357,
+      "sgstPaise": 1357,
+      "taxPaise": 2714
+    },
+    {
+      "name": "a single shawarma",
+      "totalPaise": 13900,
+      "rateBp": 500,
+      "taxablePaise": 13238,
+      "cgstPaise": 331,
+      "sgstPaise": 331,
+      "taxPaise": 662
+    },
+    {
+      "name": "a one rupee giveaway: the odd paisa is SGST's",
+      "totalPaise": 100,
+      "rateBp": 500,
+      "taxablePaise": 95,
+      "cgstPaise": 2,
+      "sgstPaise": 3,
+      "taxPaise": 5
+    },
+    {
+      "name": "nothing",
+      "totalPaise": 0,
+      "rateBp": 500,
+      "taxablePaise": 0,
+      "cgstPaise": 0,
+      "sgstPaise": 0,
+      "taxPaise": 0
+    },
+    {
+      "name": "an exact rupee and five paise",
+      "totalPaise": 105,
+      "rateBp": 500,
+      "taxablePaise": 100,
+      "cgstPaise": 2,
+      "sgstPaise": 3,
+      "taxPaise": 5
+    },
+    {
+      "name": "a later rate",
+      "totalPaise": 57000,
+      "rateBp": 1200,
+      "taxablePaise": 50893,
+      "cgstPaise": 3053,
+      "sgstPaise": 3054,
+      "taxPaise": 6107
+    }
+  ]
+}

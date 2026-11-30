@@ -25,6 +25,7 @@ import {
 // The filter's one definition, which the server's list is held to (billing-history-reads-what-it-shows).
 import { applyBillFilter, dayTablets, sortKey } from '@/features/billing/bill-filter'
 import { demoReceiptToken, receiptLink } from '@/lib/receipt-link'
+import { gstIncludedSplit } from '@/domain/gst-split'
 
 import {
   BillingActionError,
@@ -61,6 +62,18 @@ import { accountFixtures, assignmentFixtures } from './fixtures/accounts'
  * this outlet, which since multi-outlet-people is the question the database
  * asks too — `app_profile_has(biller_profile_id, 'biller', outlet_id)`.
  */
+const DEMO_GST_REGISTRATION = {
+  gstin: '19ABAFD3896L1ZV',
+  legalName: 'De & Datta LLP',
+  address: 'A-10/399, Kalyani, Nadia, West Bengal 741235',
+  stateName: 'West Bengal',
+  stateCode: '19',
+  sac: '996331',
+  rateBp: 500,
+  cgstRateBp: 250,
+  sgstRateBp: 250,
+} as const
+
 function billsAt(personId: string, outletId: string): boolean {
   return liveAssignments(assignmentFixtures[personId] ?? []).some(
     (assignment) => assignment.role === 'biller' && assignment.outletId === outletId,
@@ -2808,6 +2821,18 @@ export function createMockBillingAdapter(
       }
       if (context.role !== 'biller') requireManager(row.outlet_id)
       return billView(row)
+    },
+
+    // Every demo outlet is registered under the LLP at 5%, so the demo's bill
+    // detail says what a registered outlet's would (the-receipt-is-a-tax-invoice,
+    // D7). The figures are the database's rule, by its tested twin.
+    async billTaxInvoice(billId) {
+      const bill = await adapter.getBill(billId)
+      if (!bill) return null
+      return {
+        ...DEMO_GST_REGISTRATION,
+        split: bill.status === 'void' ? null : gstIncludedSplit(bill.totalPaise, 500),
+      }
     },
 
     async voidBill(billId, reason) {

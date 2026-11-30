@@ -674,6 +674,42 @@ cancelled, and why is the outlet's own note. None of these keys is one the
 landing Worker's tripwire
 refuses, so either side can release first.
 
+### The tax invoice a receipt carries
+
+**`outlet_gst_registrations`** (#87) — `outlet_id`, `gstin`, `legal_name`,
+`address`, `state_name`, `sac`, `rate_bp`, `effective_from` (a business date),
+`created_at`; unique on `(outlet_id, effective_from)`. An outlet's GST
+registration from a date. **Append-only** (`reject_mutation`): a new rate,
+address or GSTIN is a new row from a new date, so a receipt opened a year later
+still states the terms it was issued under. A bill is governed by its outlet's
+row with the latest `effective_from` on or before the bill's `business_date`,
+and by none before the first. Readable by the owner and the outlet's franchise
+admin (as `bills_select` admits them); written only by the service role. Per
+outlet rather than per business because a franchise outlet is likely its own
+registered entity; two outlets of one LLP carry the same GSTIN on two rows.
+
+**`gst_included_split(total_paise, rate_bp)`** — the GST a GST-inclusive total
+carries: taxable value `round(total × 10000 / (10000 + rate))`, the GST the
+rest, CGST half of it rounded down and SGST the remainder. Immutable, integer
+paise in and out, one division rounded once; the parts add back to the total by
+construction. `src/domain/gst-split.ts` is its tested twin for the demo only,
+held to the same cases (`src/domain/gst-split-cases.json`).
+
+**The included GST is never stored on the bill.** `tax_paise` means tax added
+on top of a price, which these bills do not have, and the bill identity
+`total = subtotal − discount + tax + rounding` would break if included tax were
+written there. The split is read from the stored total and an append-only
+registration, which makes it as fixed as a stored figure.
+
+**`bill_tax_invoice(bill_id)`** — `security invoker`, so from the app the bill
+and the registration are read through their policies and another outlet's bill
+answers null. Null while `tax-invoice` is off, for an unseen bill, or with no
+registration in force; otherwise the registration's facts, the GSTIN's state
+code, the half rates, and `split` (null for a void bill, which charged no tax).
+**`bill_public_receipt_v2`** is `bill_public_receipt`'s payload with
+`tax_invoice` added, calling v1 so the refusals and the view log stay in one
+place; service role only. v1 is untouched and still carries no tax invoice.
+
 **`bill_public_link_views`** — `id`, `token`, `viewed_at`,
 `client_address_digest`, `user_agent`. Enough to make a harvesting attempt
 visible after the fact and nothing more. It records the **token**, not the bill,

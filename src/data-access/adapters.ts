@@ -2168,6 +2168,29 @@ export class BillingActionError extends DataActionError {
   }
 }
 
+/**
+ * A bill's tax invoice (the-receipt-is-a-tax-invoice, D3): its outlet's GST
+ * registration in force on the bill's business date, and the GST its stored
+ * total includes. `split` is null for a cancelled bill, which charged no tax.
+ */
+export interface BillTaxInvoice {
+  gstin: string
+  legalName: string
+  address: string
+  stateName: string
+  stateCode: string
+  sac: string
+  rateBp: number
+  cgstRateBp: number
+  sgstRateBp: number
+  split: {
+    taxablePaise: number
+    cgstPaise: number
+    sgstPaise: number
+    taxPaise: number
+  } | null
+}
+
 export interface BillingAdapter {
   /**
    * The current counter state. Stable by reference between changes, so it can
@@ -2323,6 +2346,14 @@ export interface BillingAdapter {
     businessDate: string,
   ): Promise<BillingBillSummary[]>
   getBill(billId: string): Promise<BillingBill | null>
+  /**
+   * The tax invoice a bill's receipt carries, or null: while `tax-invoice` is
+   * off, for a bill the caller cannot read, or with no GST registration in
+   * force on its business date (the-receipt-is-a-tax-invoice, D3). The same
+   * database reader the receipt asks, so the two cannot disagree. Asked only
+   * while the gate is on.
+   */
+  billTaxInvoice(billId: string): Promise<BillTaxInvoice | null>
   voidBill(billId: string, reason: string): Promise<BillingBill>
   /**
    * One outlet-day's open orders for Billing history: open, or paid and not yet

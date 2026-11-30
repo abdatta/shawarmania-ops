@@ -10,6 +10,7 @@ import type { BillingAttributionOutcome, BillingBill, CounterBiller } from '@/da
 import { formatBusinessDate, formatDayTime, serviceTypeLabel, tableLabel } from '@/domain'
 
 import { BillDiscountRows } from './bill-discount-rows'
+import { BillGst } from './bill-gst'
 import { LineAmount } from './line-amount'
 import { BillReceiptAction } from './bill-receipt-action'
 import { ReceiptDeliveryStatus } from './receipt-delivery-status'
@@ -283,6 +284,8 @@ export function ManagerBillDetail({
               </span>
             ))}
           </BillStatusNotice>
+
+          <BillGst bill={bill} />
 
           <CollapsibleSection icon={UserRound} title="Customer details">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3">

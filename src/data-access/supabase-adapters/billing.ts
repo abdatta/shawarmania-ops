@@ -17,6 +17,7 @@ import {
   MANAGER_BILL_ROWS_PAGE_SIZE,
   type BillingBillRow,
   type BillingBillSummary,
+  type BillTaxInvoice,
   type BillDraft,
   type BillDiscountDraft,
   type BillLineDraft,
@@ -2854,6 +2855,15 @@ export function createSupabaseBillingAdapter(
       return (await readBills({ id: billId, limit: 1 }))[0] ?? null
     },
 
+    // The receipt's own reader (the-receipt-is-a-tax-invoice, D3): null while
+    // the gate is off, for a bill this caller cannot read, or with no
+    // registration in force. Invoker, so another outlet's bill answers null.
+    async billTaxInvoice(billId) {
+      const { data, error } = await client.rpc('bill_tax_invoice', { p_bill_id: billId })
+      if (error) throw actionError(error, "Could not load the bill's GST.")
+      return taxInvoiceView(data)
+    },
+
     async voidBill(billId, reason) {
       if (!reason.trim()) throw new BillingActionError('blank_reason', 'A void needs a reason.')
       const command = await createBillingCommand({
@@ -3104,5 +3114,47 @@ export function createSupabaseBillingAdapter(
         discardReason: reason.trim(),
       }
     },
+  }
+}
+
+interface TaxInvoiceRead {
+  gstin: string
+  legal_name: string
+  address: string
+  state_name: string
+  state_code: string
+  sac: string
+  rate_bp: number
+  cgst_rate_bp: number
+  sgst_rate_bp: number
+  split: {
+    taxable_paise: number
+    cgst_paise: number
+    sgst_paise: number
+    tax_paise: number
+  } | null
+}
+
+function taxInvoiceView(data: Json | null): BillTaxInvoice | null {
+  if (data === null || typeof data !== 'object' || Array.isArray(data)) return null
+  const read = data as unknown as TaxInvoiceRead
+  return {
+    gstin: read.gstin,
+    legalName: read.legal_name,
+    address: read.address,
+    stateName: read.state_name,
+    stateCode: read.state_code,
+    sac: read.sac,
+    rateBp: read.rate_bp,
+    cgstRateBp: read.cgst_rate_bp,
+    sgstRateBp: read.sgst_rate_bp,
+    split: read.split
+      ? {
+          taxablePaise: read.split.taxable_paise,
+          cgstPaise: read.split.cgst_paise,
+          sgstPaise: read.split.sgst_paise,
+          taxPaise: read.split.tax_paise,
+        }
+      : null,
   }
 }

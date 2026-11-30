@@ -16,7 +16,7 @@ Shawarmania is a brand; the business behind it is **De & Datta LLP**. Every regi
 |---|---|---|
 | Legal name | DE & DATTA LLP (written *De & Datta LLP*) | Certificate of Incorporation |
 | LLPIN (MCA) | `ADC-3200`, incorporated 17 Sep 2026 | Certificate of Incorporation |
-| GSTIN | `19ABAFD3896L1ZV`, regular, from 25 Sep 2026 | GST Certificate (REG-06) |
+| GSTIN | `19ABAFD3896L1ZV`, regular, from 25 Sep 2026; restaurant service (SAC 996331) at 5%, as 2.5% CGST + 2.5% SGST, without input tax credit (the LLP's accountant, 30 Nov 2026) | GST Certificate (REG-06) |
 | Udyam (MSME) | `UDYAM-WB-15-0142255`, micro, unit *Shawarmania* | Udyam Registration Certificate |
 | Registered office | A-10/399, Kalyani, Nadia, West Bengal 741235 | Certificate of Incorporation, GST Certificate |
 | DLT principal entity | Airtel, ID `1001829618159358766`, header `DEDTTL`, valid to 29 Sep 2027 | `SMS Docs/DLT certificate.pdf` |
@@ -72,7 +72,7 @@ paper-sales script; the first is the Durga Puja 2026 stall. See
 
 ## Menu
 
-Kalyani Cafe's menu as of October 2026, from the owner's own Menu screen: sixty items in ten categories, chicken and mutton shawarmas at its heart, with vegetarian items marked. Prices appear to be **tax-inclusive** with no GST breakup shown to customers, which is why v1 stores bills with `pricing_mode = 'no_tax'`. The demo carries it item for item (`src/data-access/mock/fixtures/menu.ts`). The menu began at seven shawarmas and a burger, which is what the counter was first designed around.
+Kalyani Cafe's menu as of October 2026, from the owner's own Menu screen: sixty items in ten categories, chicken and mutton shawarmas at its heart, with vegetarian items marked. Prices are **GST-inclusive** (owner, 30 Nov 2026): a customer pays the menu price and nothing is added on top, which is why bills are stored with `pricing_mode = 'no_tax'` and `tax_paise = 0`. Where an outlet's GST registration is recorded and `tax-invoice` is on, the online receipt is a tax invoice stating the GST that price includes, split from the bill's stored total (#87, `the-receipt-is-a-tax-invoice`). The demo carries it item for item (`src/data-access/mock/fixtures/menu.ts`). The menu began at seven shawarmas and a burger, which is what the counter was first designed around.
 
 | Category | Items | Prices |
 |---|---|---|
