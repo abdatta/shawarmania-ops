@@ -51,7 +51,7 @@ GST (owner, 2026-11-30), at 5% (Prithwish Chatterjee, the LLP's accountant,
 │           [ Download PDF ]           │
 └──────────────────────────────────────┘
           Shawarmania · Kalyani Cafe
- De & Datta LLP · A-10/399, Kalyani, Nadia, WB 741235   new: replaces "Operated by"
+ De & Datta LLP · B-10/265, Kalyani, Nadia, WB 741235   new: replaces "Operated by"
 ```
 
 The owner's notes on the first draft: the GSTIN belongs under the heading, not
@@ -255,17 +255,28 @@ the receipt and the bill detail read exactly as today. Nothing was persisted by
 the on path, so there is nothing to strand (`roundTrip: none`). Registration
 rows stay, inert.
 
-## Open questions, for the accountant before the gate goes on
+## The accountant's answers (owner, 2026-11-30)
+
+The questions put to the accountant before the gate goes on, and what came back:
 
 1. **Invoice numbering.** A tax invoice needs a serial number unique for the
-   financial year *per GSTIN*. Bill numbers are unique and gapless *per outlet*.
-   With one outlet trading that is the same thing; a second outlet under the
-   same GSTIN would need an outlet prefix on the printed number.
-2. **Points.** Treated as a discount on the invoice, so they lower the taxable
-   value. Most accountants agree; worth confirming.
-3. **Packaging.** Taxed at 5% with the meal, as part of one supply.
-4. **Signature.** A printed invoice is signed; an electronic one generally is
-   not. Worth one line from the accountant.
-5. **Start date.** The registration row's `effective_from`: the day the gate
-   goes on, or 1 October, when the café started trading under the registration.
-   Bills before it keep today's receipt.
+   financial year *per GSTIN*; bill numbers are unique and gapless *per outlet*.
+   **The bill number is the invoice number.** With one outlet trading under the
+   GSTIN that is the same thing; a second outlet under it would need an outlet
+   prefix on the printed number.
+2. **Points.** **A discount**: points lower the taxable value, as built.
+3. **Packaging.** **5% with the food**, as one supply, as built.
+4. **Signature.** **Not needed** on the online invoice.
+5. **Start date.** **1 December 2026**, the day the gate goes on, as the
+   registration row's `effective_from`. The registration runs from 25 September
+   and the café from 1 October, but October and November were not issued as tax
+   invoices and stay as they were: those receipts keep today's look, and their
+   filing is the accountant's from the bill totals.
+6. **Address.** The GST certificate (REG-06, in the LLP's Drive) names one place
+   of business, A-10/399, Kalyani: the LLP's head office, not the café, with no
+   additional place of business. The owner does not want the head office on a
+   customer's receipt. A tax invoice must still carry the supplier's address
+   (CGST Rules, rule 46), so the receipt carries **the café's**: *B-10/265,
+   Kalyani, Nadia, West Bengal 741235*, as its Google Maps listing states it,
+   without the landmark (owner, 2026-11-30). The accountant is to add the café
+   to the registration as an additional place of business, in the same words.

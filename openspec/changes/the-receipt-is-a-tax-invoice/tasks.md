@@ -101,6 +101,12 @@ goes below the total, never above it (sketch).
 - [ ] 6.4 Before the gate goes on in production: the accountant has answered the
   design's open questions, and the agent has inserted Kalyani Cafe's
   registration with the agreed `effective_from`.
+
+  _(30 November: answered, design → The accountant's answers. `effective_from`
+  is 2026-12-01; the GSTIN, legal name and Regular registration are as the
+  REG-06 certificate states; the address is the café's, B-10/265, Kalyani,
+  Nadia, West Bengal 741235, not the head office. The row goes in once the
+  Promote has created the table.)_
 - [ ] 6.5 **PHASE GATE** (ROADMAP #87): with `tax-invoice` on, a Kalyani Cafe
   bill's online receipt and its PDF read "Tax invoice", carry GSTIN
   19ABAFD3896L1ZV under the outlet's name and state the GST included in the

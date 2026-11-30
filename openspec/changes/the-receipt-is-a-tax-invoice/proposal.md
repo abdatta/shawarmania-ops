@@ -139,7 +139,7 @@ one does not exist yet, so either repository can release first.
   `bill_public_receipt_v2`.
 - `docs/SCREENS.md` — the bill detail's GST rows.
 - `docs/LIMITATIONS.md` — one rate per registration, no B2B invoice, bill
-  numbers unique per outlet rather than per GSTIN (see design, open questions).
+  numbers unique per outlet rather than per GSTIN (see design, the accountant's answers).
 - `openspec/todos/bill-gst-breakup.md` — narrowed to what remains (GST added on
   top of a price, per-line rates, reports), or retired if nothing does.
 
