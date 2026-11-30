@@ -70,3 +70,53 @@ describe('the change-gates live nudge', () => {
     expect(fake.client.removeChannel).toHaveBeenCalledTimes(1)
   })
 })
+
+/**
+ * A tablet removed from Tablets keeps its last health report, and the gate's
+ * page must not list it as waiting for a build it will never load
+ * (the-gates-page-hides-removed-tablets).
+ */
+describe('the change-gates overview', () => {
+  function overviewClient(health: unknown[]) {
+    const answer = (data: unknown[]) => {
+      const query = {
+        select: () => query,
+        is: () => query,
+        order: () => query,
+        then: (resolve: (value: { data: unknown[]; error: null }) => unknown) =>
+          Promise.resolve({ data, error: null }).then(resolve),
+      }
+      return query
+    }
+    return {
+      from: vi.fn((table: string) => answer(table === 'device_health' ? health : [])),
+    }
+  }
+
+  function report(deviceId: string, label: string, removedAt: string | null) {
+    return {
+      device_id: deviceId,
+      outlet_id: 'cafe',
+      build: 'aa82e161',
+      booted_gates: {},
+      requests: 0,
+      failed: 0,
+      slowest_ms: null,
+      reported_at: '2026-10-29T17:48:00Z',
+      device: { label, kind: 'counter', removed_at: removedAt },
+      outlet: { name: 'Kalyani Cafe' },
+    }
+  }
+
+  it('lists a registered tablet and leaves out a removed one', async () => {
+    const client = overviewClient([
+      report('laptop', 'Cafe Laptop', null),
+      report('cafe-2', 'Cafe 2', '2026-10-31T22:14:00Z'),
+    ])
+    const adapter = createSupabaseChangeGatesAdapter(client as never)
+
+    const { tablets } = await adapter.overview()
+
+    expect(tablets.map((tablet) => tablet.label)).toEqual(['Cafe Laptop'])
+  })
+})

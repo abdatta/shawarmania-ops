@@ -98,7 +98,7 @@ export function createSupabaseChangeGatesAdapter(client: Client): ChangeGatesAda
         client
           .from('device_health')
           .select(
-            'device_id, outlet_id, build, booted_gates, requests, failed, slowest_ms, reported_at, device:counter_devices(label, kind), outlet:outlets(name)',
+            'device_id, outlet_id, build, booted_gates, requests, failed, slowest_ms, reported_at, device:counter_devices(label, kind, removed_at), outlet:outlets(name)',
           ),
       ])
       if (gates.error) {
@@ -127,19 +127,26 @@ export function createSupabaseChangeGatesAdapter(client: Client): ChangeGatesAda
         changedByName: gate.changer?.full_name ?? null,
       }))
 
-      const tablets: DeviceHealthReading[] = health.data.map((row) => ({
-        deviceId: row.device_id,
-        label: row.device?.label ?? 'Tablet',
-        kind: row.device?.kind === 'kitchen' ? 'kitchen' : 'counter',
-        outletId: row.outlet_id,
-        outletName: row.outlet?.name ?? 'Outlet',
-        build: row.build,
-        bootedGates: row.booted_gates,
-        requests: row.requests,
-        failed: row.failed,
-        slowestMs: row.slowest_ms,
-        reportedAt: row.reported_at,
-      }))
+      /*
+        A tablet removed from Tablets keeps its last report, which would read
+        as waiting forever for a build it will never load; it is no longer a
+        tablet, so it is not listed (the-gates-page-hides-removed-tablets).
+      */
+      const tablets: DeviceHealthReading[] = health.data
+        .filter((row) => row.device?.removed_at == null)
+        .map((row) => ({
+          deviceId: row.device_id,
+          label: row.device?.label ?? 'Tablet',
+          kind: row.device?.kind === 'kitchen' ? 'kitchen' : 'counter',
+          outletId: row.outlet_id,
+          outletName: row.outlet?.name ?? 'Outlet',
+          build: row.build,
+          bootedGates: row.booted_gates,
+          requests: row.requests,
+          failed: row.failed,
+          slowestMs: row.slowest_ms,
+          reportedAt: row.reported_at,
+        }))
 
       return { gates: summaries, tablets }
     },
