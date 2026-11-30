@@ -61,6 +61,14 @@ const WORDS: Record<
       'Customers shows the Regulars and Gold tabs and opens a customer as a card, as today.',
     changeNumber: 86,
   },
+  'tax-invoice': {
+    title: 'Tax invoice',
+    onMeans:
+      'A registered outlet’s online receipt is a tax invoice, with its GSTIN and the GST included in its total split into CGST and SGST, and a manager’s bill detail shows the same split.',
+    offMeans:
+      'The online receipt carries no GSTIN and no tax, and the bill detail shows no GST, as today.',
+    changeNumber: 87,
+  },
 }
 
 /**

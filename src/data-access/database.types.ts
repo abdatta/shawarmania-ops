@@ -5168,6 +5168,53 @@ export type Database = {
           },
         ]
       }
+      outlet_gst_registrations: {
+        Row: {
+          address: string
+          created_at: string
+          effective_from: string
+          gstin: string
+          id: string
+          legal_name: string
+          outlet_id: string
+          rate_bp: number
+          sac: string
+          state_name: string
+        }
+        Insert: {
+          address: string
+          created_at?: string
+          effective_from: string
+          gstin: string
+          id?: string
+          legal_name: string
+          outlet_id: string
+          rate_bp: number
+          sac: string
+          state_name: string
+        }
+        Update: {
+          address?: string
+          created_at?: string
+          effective_from?: string
+          gstin?: string
+          id?: string
+          legal_name?: string
+          outlet_id?: string
+          rate_bp?: number
+          sac?: string
+          state_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outlet_gst_registrations_outlet_id_fkey"
+            columns: ["outlet_id"]
+            isOneToOne: false
+            referencedRelation: "outlets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       outlets: {
         Row: {
           address_line1: string | null
@@ -6150,6 +6197,14 @@ export type Database = {
         }
         Returns: Json
       }
+      bill_public_receipt_v2: {
+        Args: {
+          p_client_address?: string
+          p_token: string
+          p_user_agent?: string
+        }
+        Returns: Json
+      }
       bill_receipt_claim: {
         Args: { p_limit?: number }
         Returns: {
@@ -6179,6 +6234,7 @@ export type Database = {
         Returns: boolean
       }
       bill_receipt_wake: { Args: never; Returns: undefined }
+      bill_tax_invoice: { Args: { p_bill_id: string }; Returns: Json }
       billing_begin_command: {
         Args: {
           p_actor_id: string
@@ -7116,6 +7172,15 @@ export type Database = {
           assignment_id: string
           invite_expires_at: string
           invite_id: string
+        }[]
+      }
+      gst_included_split: {
+        Args: { p_rate_bp: number; p_total_paise: number }
+        Returns: {
+          cgst_paise: number
+          sgst_paise: number
+          tax_paise: number
+          taxable_paise: number
         }[]
       }
       hand_over_delivery_order: {

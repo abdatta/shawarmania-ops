@@ -101,6 +101,20 @@ export const CHANGE_GATES = {
     roundTrip:
       'none: the on path persists only through the rename, gold and campaign-draft writes the off path already makes and reads',
   },
+  /**
+   * #87: a registered outlet's online receipt is a tax invoice, with its GSTIN
+   * and the GST included in its total split into CGST and SGST, and a
+   * manager's bill detail shows the same split (the-receipt-is-a-tax-invoice,
+   * design D1–D8). Read in the database by `bill_tax_invoice`, so the
+   * customer's own link obeys it too. Off, both read as today.
+   */
+  'tax-invoice': {
+    kind: 'change',
+    code: 'TX',
+    change: 'the-receipt-is-a-tax-invoice',
+    retireBy: '2027-04-30',
+    roundTrip: 'none: the on path reads and writes nothing the off path must live with',
+  },
 } as const satisfies Record<string, ChangeGateDeclaration>
 
 export type ChangeGateKey = keyof typeof CHANGE_GATES
