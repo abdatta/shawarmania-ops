@@ -98,15 +98,22 @@ goes below the total, never above it (sketch).
   migrated and published to staging. The post-publish smoke failed twice on
   sign-in and kitchen timeouts that touch nothing this change does, and passed
   on a re-run of that job alone.)_
-- [ ] 6.4 Before the gate goes on in production: the accountant has answered the
+- [x] 6.4 Before the gate goes on in production: the accountant has answered the
   design's open questions, and the agent has inserted Kalyani Cafe's
   registration with the agreed `effective_from`.
 
   _(30 November: answered, design → The accountant's answers. `effective_from`
   is 2026-12-01; the GSTIN, legal name and Regular registration are as the
   REG-06 certificate states; the address is the café's, B-10/265, Kalyani,
-  Nadia, West Bengal 741235, not the head office. The row goes in once the
-  Promote has created the table.)_
+  Nadia, West Bengal 741235, not the head office.)_
+
+  _(1 December, about 01:50 IST, café closed: the landing Worker c8896b3
+  deployed, falling back to v1 until the Promote; the owner approved the
+  Promote of 6002cc73 and Deploy migrated; Kalyani Cafe's registration
+  inserted, effective 2026-12-01; `tax-invoice` turned on by
+  `change_gate_force` on the owner's word. A 30 November bill's live receipt
+  still reads as before, tender and all. The first bill of business day
+  2026-12-01 is the first tax invoice.)_
 - [ ] 6.5 **PHASE GATE** (ROADMAP #87): with `tax-invoice` on, a Kalyani Cafe
   bill's online receipt and its PDF read "Tax invoice", carry GSTIN
   19ABAFD3896L1ZV under the outlet's name and state the GST included in the
