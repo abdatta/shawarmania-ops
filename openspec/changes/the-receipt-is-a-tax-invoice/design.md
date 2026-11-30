@@ -37,9 +37,7 @@ GST (owner, 2026-11-30), at 5% (Prithwish Chatterjee, the LLP's accountant,
 │ Points (40)                     −₹40 │
 │ Round up                       ₹0.50 │
 │ ──────────────────────────────────── │
-│ Total                           ₹570 │
-│      Paid by Cash ₹300 + UPI ₹270    │
-│ +30 pts earned      Balance: 102 pts │
+│ Total                           ₹570 │  gone: the Paid by line under it
 │ ──────────────────────────────────── │  new section, from here
 │ GST included in total         ₹27.14 │
 │ Taxable value                ₹542.86 │
@@ -48,6 +46,8 @@ GST (owner, 2026-11-30), at 5% (Prithwish Chatterjee, the LLP's accountant,
 │ ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │
 │ SAC                           996331 │
 │ Place of supply     West Bengal (19) │
+│ ──────────────────────────────────── │
+│ +30 pts earned      Balance: 102 pts │  moved: last, below the GST
 │           [ Download PDF ]           │
 └──────────────────────────────────────┘
           Shawarmania · Kalyani Cafe
@@ -58,7 +58,16 @@ The owner's notes on the first draft: the GSTIN belongs under the heading, not
 at the foot of the header; SAC and place of supply run together on one line read
 badly, so each is a label and value row; the new parts should match the
 receipt's own rhythm (a hairline rule, labels left, amounts right) rather than
-sit in a box of their own.
+sit in a box of their own. And on the real-bill renders: the points line between
+the tender and the GST read as one odd narrow strip in the middle, so a tax
+invoice draws it last, below the place of supply. A receipt with no tax invoice
+keeps it where it is, straight under the tender. And a tax invoice drops the
+*Paid by* line altogether: neither a GST invoice nor a bill needs the tender, and
+the line was an extra. (Carrying it on the total's line, centred or bracketed
+beside *Total*, was tried on the renders and dropped for the same reason.) The
+Total row itself is today's, its large amount included. With nothing under it,
+the GST's rule is set as far below the total's text as the rule above it: 22.8px
+on the page, about 14pt in the PDF, measured on 2026-11-30.
 
 ## Decisions
 

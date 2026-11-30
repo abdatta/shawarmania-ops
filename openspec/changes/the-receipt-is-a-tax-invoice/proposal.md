@@ -40,12 +40,16 @@ words. Four things are added:
 
 - **"Tax invoice"**, a small outlined label above the outlet's name.
 - **The GSTIN**, directly under the outlet's name.
-- **A GST section** below the points line: *GST included in total* with the
+- **A GST section** straight under the total: *GST included in total* with the
   GST amount at the right, then *Taxable value*, *CGST @ 2.5%* and
   *SGST @ 2.5%*, each with its amount, then the *SAC* (996331) and the *Place of
   supply* (West Bengal (19)) as label and value rows. It sits below the total,
   never above it: with GST-inclusive prices, CGST and SGST above the total would
   read as added on top of it.
+- **The points line moves last**, below the place of supply, so it does not sit
+  as a lone strip between the total and the GST.
+- **No *Paid by* line.** Neither a GST invoice nor a bill needs the tender, and
+  it was an extra line.
 - **The registered legal name and address** in the small print, in place of
   "Operated by De & Datta LLP".
 

@@ -115,9 +115,10 @@ show no GST.
 
 - **WHEN** a ₹570 bill carrying free packaging, a menu discount, points and a
   round-up is served from a registered outlet with `tax-invoice` on
-- **THEN** every row above the total reads as before, the total is ₹570, and
-  below it the receipt reads GST included ₹27.14: taxable value ₹542.86, CGST @
-  2.5% ₹13.57, SGST @ 2.5% ₹13.57, SAC 996331, place of supply West Bengal (19)
+- **THEN** every row above the total reads as before, the total is ₹570, no
+  *Paid by* line follows it, and below it the receipt reads GST included ₹27.14: taxable value ₹542.86, CGST @
+  2.5% ₹13.57, SGST @ 2.5% ₹13.57, SAC 996331, place of supply West Bengal (19),
+  and only then the points earned and the balance
 
 #### Scenario: A cancelled bill
 
