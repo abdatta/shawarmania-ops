@@ -50,21 +50,25 @@ function previousMonth(month: string): string {
 /**
  * The same day-of-month span `back` months earlier.
  *
- * A window ending on its month's last date maps to the earlier month's last
- * date, so a whole month compares with a whole month. Otherwise the end is
- * clamped to the earlier month's length, and `clamped` says so: the matched
- * date is then a different day of the month, and cutting it would set a whole
- * day of the current window against part of a different one.
+ * A whole month, from the 1st to its last date, maps to the whole earlier
+ * month — but only once it is over. While its last date is today the month is
+ * still trading, and compares like any other day of it (on 30 November, with
+ * 1–30 October, cut). Otherwise the end is clamped to the earlier month's
+ * length, and `clamped` says so: the matched date is then a different day of
+ * the month, and cutting it would set a whole day of the current window against
+ * part of a different one. The twin of `revenue_month_window` in the database.
  */
 function monthBack(
   from: string,
   through: string,
   back: number,
+  inProgress: boolean,
 ): { from: string; through: string; clamped: boolean } {
   let month = from.slice(0, 7)
   for (let i = 0; i < back; i += 1) month = previousMonth(month)
   const last = lastDayOf(month)
-  const wholeMonth = from.endsWith('-01') && through === lastDayOf(through.slice(0, 7))
+  const wholeMonth =
+    !inProgress && from.endsWith('-01') && through === lastDayOf(through.slice(0, 7))
   // A different last day of the month is a different date to match, as below.
   if (wholeMonth)
     return { from: `${month}-01`, through: last, clamped: last.slice(8) !== through.slice(8) }
@@ -87,7 +91,7 @@ export function comparisonWindow(
   through: string,
   today: string,
 ): { from: string; through: string; cut: boolean } {
-  const earlier = monthBack(from, through, 1)
+  const earlier = monthBack(from, through, 1, through === today)
   return {
     from: earlier.from,
     through: earlier.through,
@@ -118,7 +122,7 @@ export function windowsFor(
   if (align === 'month') {
     return Array.from({ length: periods }, (_, back) => {
       if (back === 0) return { first: from, last: to, cut: false }
-      const window = monthBack(from, to, back)
+      const window = monthBack(from, to, back, endsToday)
       return { first: window.from, last: window.through, cut: endsToday && !window.clamped }
     })
   }

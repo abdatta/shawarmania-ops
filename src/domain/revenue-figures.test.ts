@@ -71,6 +71,29 @@ describe('comparisonWindow', () => {
     })
   })
 
+  it('compares a month on its last day like any other day, until it is over', () => {
+    expect(comparisonWindow('2026-11-01', '2026-11-30', '2026-11-30')).toEqual({
+      from: '2026-10-01',
+      through: '2026-10-30',
+      cut: true,
+    })
+    expect(comparisonWindow('2027-01-01', '2027-01-31', '2027-01-31')).toEqual({
+      from: '2026-12-01',
+      through: '2026-12-31',
+      cut: true,
+    })
+    expect(comparisonWindow('2027-02-01', '2027-02-28', '2027-02-28')).toEqual({
+      from: '2027-01-01',
+      through: '2027-01-28',
+      cut: true,
+    })
+    expect(comparisonWindow('2026-11-01', '2026-11-30', '2026-12-01')).toEqual({
+      from: '2026-10-01',
+      through: '2026-10-31',
+      cut: false,
+    })
+  })
+
   it('crosses a year', () => {
     expect(comparisonWindow('2027-01-01', '2027-01-09', '2027-01-09')).toEqual({
       from: '2026-12-01',
@@ -94,6 +117,19 @@ describe('windowsFor', () => {
       { first: '2026-10-01', last: '2026-10-15', cut: false },
       { first: '2026-09-01', last: '2026-09-15', cut: true },
       { first: '2026-08-01', last: '2026-08-15', cut: true },
+    ])
+  })
+
+  it('keeps the same dates in every earlier month on a month’s last day', () => {
+    expect(windowsFor('2026-11-01', '2026-11-30', 4, 'month', '2026-11-30')).toEqual([
+      { first: '2026-11-01', last: '2026-11-30', cut: false },
+      { first: '2026-10-01', last: '2026-10-30', cut: true },
+      { first: '2026-09-01', last: '2026-09-30', cut: true },
+      { first: '2026-08-01', last: '2026-08-30', cut: true },
+    ])
+    expect(windowsFor('2027-03-01', '2027-03-31', 2, 'month', '2027-03-31')).toEqual([
+      { first: '2027-03-01', last: '2027-03-31', cut: false },
+      { first: '2027-02-01', last: '2027-02-28', cut: false },
     ])
   })
 

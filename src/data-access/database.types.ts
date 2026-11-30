@@ -7835,6 +7835,19 @@ export type Database = {
         }
         Returns: Json
       }
+      revenue_month_window: {
+        Args: {
+          p_back: number
+          p_from: string
+          p_in_progress: boolean
+          p_to: string
+        }
+        Returns: {
+          clamped: boolean
+          first_date: string
+          last_date: string
+        }[]
+      }
       review_billing_attribution: {
         Args: {
           p_bill_id: string

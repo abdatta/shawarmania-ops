@@ -111,6 +111,33 @@ select results_eq(
   $q$values ('2026-10-09'::date, '2026-10-15'::date), ('2026-10-02'::date, '2026-10-08'::date),
             ('2026-09-25'::date, '2026-10-01'::date)$q$,
   'equal windows are the adjacent ones of the same length');
+-- A month is whole only once it is over (the-month-so-far-is-cut-on-its-last-day).
+-- The rule takes "in progress" as an argument, so its last days are pinned here
+-- whatever the date the suite runs on: first, last, clamped.
+select results_eq($q$select * from public.revenue_month_window('2026-11-01', '2026-11-30', 1, true)$q$,
+  $q$values ('2026-10-01'::date, '2026-10-30'::date, false)$q$,
+  'on 30 November the month so far compares with 1-30 October, which is cut');
+select results_eq($q$select * from public.revenue_month_window('2026-11-01', '2026-11-30', 3, true)$q$,
+  $q$values ('2026-08-01'::date, '2026-08-30'::date, false)$q$,
+  'and three months back with 1-30 August');
+select results_eq($q$select * from public.revenue_month_window('2026-11-01', '2026-11-30', 1, false)$q$,
+  $q$values ('2026-10-01'::date, '2026-10-31'::date, true)$q$,
+  'a finished November compares with the whole of October, uncut');
+select results_eq($q$select * from public.revenue_month_window('2026-10-01', '2026-10-31', 1, true)$q$,
+  $q$values ('2026-09-01'::date, '2026-09-30'::date, true)$q$,
+  'on 31 October the month compares with all of September, clamped and so uncut');
+select results_eq($q$select * from public.revenue_month_window('2027-01-01', '2027-01-31', 1, true)$q$,
+  $q$values ('2026-12-01'::date, '2026-12-31'::date, false)$q$,
+  'on 31 January the month compares with 1-31 December, which is cut');
+select results_eq($q$select * from public.revenue_month_window('2027-02-01', '2027-02-28', 1, true)$q$,
+  $q$values ('2027-01-01'::date, '2027-01-28'::date, false)$q$,
+  'on 28 February the month compares with 1-28 January, which is cut');
+select results_eq($q$select * from public.revenue_month_window('2027-03-01', '2027-03-31', 1, true)$q$,
+  $q$values ('2027-02-01'::date, '2027-02-28'::date, true)$q$,
+  'on 31 March the month compares with all of February, clamped');
+select results_eq($q$select * from public.revenue_month_window('2026-10-01', '2026-10-15', 1, true)$q$,
+  $q$values ('2026-09-01'::date, '2026-09-15'::date, false)$q$,
+  'mid-month is the same dates last month, as before');
 select is(
   (select w.cut_at from fx, public.revenue_compared_windows(
      '00000000-0000-4000-a000-000000000001', fx.d2, fx.d2, 2, 'equal', 'now') w where w.period = 1),
@@ -174,6 +201,8 @@ select ok(not has_function_privilege('public.revenue_figures(uuid, date, date, t
   'the figures function is not callable directly');
 select ok(not has_function_privilege('public.revenue_compared_windows(uuid, date, date, integer, text, text)', 'execute'),
   'nor are the windows');
+select ok(not has_function_privilege('public.revenue_month_window(date, date, integer, boolean)', 'execute'),
+  'nor is the month rule');
 select pg_temp.impersonate('10000000-0000-4000-a000-00000000000a');
 select throws_ok($q$select public.overview_month('00000000-0000-4000-a000-000000000001')$q$, '42501', null,
   'a biller is refused the month');
