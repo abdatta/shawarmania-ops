@@ -83,5 +83,7 @@ its own, and no migration in the code half. Retired together with
     it.
 
   _(`20261130000001_contract_deactivate_then_leave.sql`. One reader, in production and on a fresh reset alike: `mark_account_as_left_v2`. The owner-access contract lands first and makes the owner refusal unconditional; the deactivate-then-leave contract then drops the off refusal. The pgTAP file asserts both rows retired, the REST probe no longer turns them, and the function's `not_available` reply and the page's message for it go.)_
-- [ ] 3.2 Every database gate on a fresh reset; release it through the normal
+- [x] 3.2 Every database gate on a fresh reset; release it through the normal
   path.
+
+  _(Fresh-reset database gates green locally on 30 November, 108 files; Staging run 46321779796; promoted with `main` at `2842dd1b`, Deploy 46334606485 green. In production both rows read retired and off, and `mark_account_as_left_v2` reads no gate.)_
