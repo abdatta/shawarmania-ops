@@ -92,7 +92,12 @@ goes below the total, never above it (sketch).
   local bill with two discounts, a round-up and a split tender read through
   `bill_public_receipt_v2` into the Worker's own modules, page and PDF, and a
   cancelled one, both matching the approved sketch.)_
-- [ ] 6.3 Push to `stage`; read the Staging run.
+- [x] 6.3 Push to `stage`; read the Staging run.
+
+  _(Staging run 46394141826 on 6002cc73: every gate green, both states;
+  migrated and published to staging. The post-publish smoke failed twice on
+  sign-in and kitchen timeouts that touch nothing this change does, and passed
+  on a re-run of that job alone.)_
 - [ ] 6.4 Before the gate goes on in production: the accountant has answered the
   design's open questions, and the agent has inserted Kalyani Cafe's
   registration with the agreed `effective_from`.
