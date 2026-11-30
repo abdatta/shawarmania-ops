@@ -15,4 +15,7 @@
 
 ## 4. PHASE GATE
 
-- [ ] 4.1 Quick gates, `93` and the unit tests locally; pushed to `stage`, Staging green, and the staging build carries the commit
+- [x] 4.1 Quick gates, `93` and the unit tests locally; pushed to `stage`, Staging green, and the staging build carries the commit
+
+
+  _(Staging green on `2842dd1b`, promoted to production on 30 November; the owner read November cut on its last day and called the archive.)_

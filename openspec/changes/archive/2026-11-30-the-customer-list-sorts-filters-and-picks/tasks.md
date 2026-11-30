@@ -98,7 +98,7 @@ only with Members: Gold (D3); campaigns are owner only (D4, D11).
   where the timeline said *Today* between midnight and the cutover: *Seen* and a
   first visit's *Since* count business days, as the timeline does, pinned by
   unit tests at 01:30 and 05:00 IST. Behind the same gate; no database change.
-- [ ] 7.4 **PHASE GATE** (ROADMAP #86): the owner approved the list, its sheet,
+- [x] 7.4 **PHASE GATE** (ROADMAP #86): the owner approved the list, its sheet,
   an opened row and picking from the demo before it was wired live; with
   `customer-list-sorts-and-picks` on, the owner sorts and filters an outlet's
   customers with every Campaigns narrowing, reads Points and Spent on each row,
@@ -107,3 +107,5 @@ only with Members: Gold (D3); campaigns are owner only (D4, D11).
   manager's crafted request for another outlet or for campaign history is
   refused by the database; with the gate off the page is today's; and the
   four-role demo walkthrough still walks.
+
+  _(The owner, 30 November: CL on in production since 01:53 IST, pulled off at 13:56 and on at 13:59, the page reverting to Regulars and Gold while off as expected; "we can archive". The database refusals are pinned by the pgTAP and REST suites, green on Staging.)_

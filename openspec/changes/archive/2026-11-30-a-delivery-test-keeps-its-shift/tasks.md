@@ -7,4 +7,6 @@
 
 - [x] 2.1 With the fix, the file passes with the day five minutes old and ten hours old; without it, the five-minute case fails
   _(Locally, against a stack seeded on 29 November: in the five-minute case *a bill carries its order's label* also fails, with or without the fix, because that stack holds no seed bills on the simulated 30 November. A fresh seed has them, and section 0 asserts the business date never moves.)_
-- [ ] 2.2 Pushed to `stage`, the database tests job passes this file
+- [x] 2.2 Pushed to `stage`, the database tests job passes this file
+
+  _(Staging green on `098f8d23` and every push since, promoted with `2842dd1b` on 30 November.)_
