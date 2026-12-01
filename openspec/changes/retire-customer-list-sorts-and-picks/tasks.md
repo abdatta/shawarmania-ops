@@ -28,7 +28,9 @@ its own, and no migration in the code half. Owner and manager console only.
   `e2e-auth/customers.spec.ts`, whose three tests were all `@cg-off`, goes.
 - [x] 1.4 `docs/` (SCREENS, DEMO_MODE) describe one list, not a gated pair. No
   spec delta: the main specs already describe only the list since #86's sync.
-- [ ] 1.5 The local gates; the database and browser suites on Staging.
+- [x] 1.5 The local gates; the database and browser suites on Staging.
+  _(Typecheck, lint and all 3,891 unit tests locally; Staging run 46590558940
+  green on `eb822665`.)_
 - [ ] 1.6 Release: push to `stage`, Staging green, the owner promotes. The row is
   left on.
 
