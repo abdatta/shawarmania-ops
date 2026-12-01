@@ -31,8 +31,9 @@ its own, and no migration in the code half. Owner and manager console only.
 - [x] 1.5 The local gates; the database and browser suites on Staging.
   _(Typecheck, lint and all 3,891 unit tests locally; Staging run 46590558940
   green on `eb822665`.)_
-- [ ] 1.6 Release: push to `stage`, Staging green, the owner promotes. The row is
+- [x] 1.6 Release: push to `stage`, Staging green, the owner promotes. The row is
   left on.
+  _(Promoted 1 December, Deploy run 46592533662 green; `main` at `eb822665`.)_
 
 ## 2. Wait for every phone
 
