@@ -127,3 +127,10 @@ goes below the total, never above it (sketch).
   split by hand-crafted request; turning the gate off returns every receipt to
   today's at the next request, proved by a pull; the counter is unchanged; and
   the four-role demo walkthrough still walks.
+
+  _(1 December, 22:40 IST, the receipt half on real bills: bill 3396's live
+  receipt and PDF read "Tax invoice", GSTIN under the outlet's name, ₹420 as
+  taxable ₹400 + CGST ₹10 + SGST ₹10, SAC 996331, West Bengal (19), no tender,
+  A-10/399 in the small print. The day's 22 bills run 3375–3396 on from 3374,
+  no gap, none cancelled. Still to see: a cancelled bill, a manager's bill
+  detail, and the pull.)_
