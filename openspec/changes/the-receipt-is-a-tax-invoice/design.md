@@ -281,3 +281,11 @@ The questions put to the accountant before the gate goes on, and what came back:
    first chosen the café's B-10/265 to keep the head office off receipts; the
    row went in with it at release and was corrected to A-10/399 at 11:15 IST,
    before the day's first bill, the only edit the append-only table has had.
+
+On a sample PDF of the finished invoice (a made-up bill 2901: two discounts,
+packaging, CGST ₹9.71 and SGST ₹9.72), the accountant answered "this is fine,
+do it this way" (Shawarmania Legal, 1 December). His one condition: the
+serial must run on with no gap or mismatch, and a cancelled bill must stay in
+the system, to be reported to him so he can say how to adjust it. Bill
+numbers are already gapless per outlet, and a cancelled bill keeps its number
+and its receipt, marked cancelled, with no GST.
