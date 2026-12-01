@@ -85,22 +85,7 @@ export const CHANGE_GATES = {
       'the gate system’s own tests and the staging smoke run turn it to prove a turn reaches every tablet, and no product gate can be turned for that',
     roundTrip: 'none: the probe changes nothing but its code in the build stamp',
   },
-  /**
-   * #86: Customers is one list the owner sorts and filters like Bills, with
-   * Points and Spent on every row; a row opens in place onto the customer's
-   * figures, rank, favourite dishes and a bill timeline, with the name and gold
-   * changed there; and customers picked from the list start a campaign
-   * (the-customer-list-sorts-filters-and-picks, design D1–D14). Off, the page
-   * is today's Regulars and Gold tabs and the card over the page.
-   */
-  'customer-list-sorts-and-picks': {
-    kind: 'change',
-    code: 'CL',
-    change: 'the-customer-list-sorts-filters-and-picks',
-    retireBy: '2027-03-15',
-    roundTrip:
-      'none: the on path persists only through the rename, gold and campaign-draft writes the off path already makes and reads',
-  },
+
   /**
    * #87: a registered outlet's online receipt is a tax invoice, with its GSTIN
    * and the GST included in its total split into CGST and SGST, and a
@@ -129,6 +114,9 @@ export const CHANGE_GATE_KEYS = Object.keys(CHANGE_GATES) as ChangeGateKey[]
  * not tombstoned: they are unique among live gates only.
  */
 export const RETIRED_CHANGE_GATES: readonly string[] = [
+  // retire-customer-list-sorts-and-picks: Customers is one list the owner sorts,
+  // filters and picks from; the Regulars and Gold tabs and the card are gone.
+  'customer-list-sorts-and-picks',
   // retire-customer-names-capitalised: the counter capitalises a new customer's
   // name in the box as each word is finished.
   'customer-names-capitalised',

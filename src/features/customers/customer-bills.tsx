@@ -1,4 +1,3 @@
-import { ChevronDown } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -11,79 +10,18 @@ import {
   DETAIL_TRANSITION_MS,
   ManagerBillSummary,
 } from '@/features/billing/manager-bill-row'
-import { cn } from '@/lib/cn'
 import { useSession } from '@/session/context'
 
 /**
- * Every bill this customer paid at this outlet, at the foot of their card
- * (the-card-lists-every-bill) [owner, 2026-10-06].
- *
- * **Each bill is Billing's own row.** The same summary collapsed — number,
- * state, how and when paid, by whom, total — and the same detail open, with
- * Billing's actions, because a bill must read the same wherever a manager
- * meets it [owner, 2026-10-06].
- *
- * **Nothing is read until it is asked for, and then only what is shown**
- * [owner, 2026-10-06]: low egress, always. The card opens on its figures and
- * reads no bill; *See bills* reads ten row summaries, and ten more only as the
- * window is scrolled near its end; a bill's lines, payments and customer are
- * read when that row is first opened, once.
- *
- * **A window of its own, inside a card that fits the screen.** The list scrolls
- * inside a fixed height so the card does not jump as pages land, and that
- * height gives way first when the screen is short — the card as a whole never
- * outgrows the viewport. The next ten load as the reader nears the bottom of
- * the window, by the same sentinel the Customers lists use, observed against
- * the window rather than the page.
- */
-export function CustomerBills({ outletId, customerId }: { outletId: string; customerId: string }) {
-  const [open, setOpen] = useState(false)
-  /**
-   * Once opened, the list stays mounted and *Hide bills* only hides it, so
-   * opening it again reads nothing: every page and detail already read is kept.
-   */
-  const [opened, setOpened] = useState(false)
-  return (
-    <>
-      {/*
-        A divider with its label in the middle, not a button [owner, 2026-10-06]:
-        the bills are more of the card, opened in place, so the control reads as
-        a seam in it. The whole width is the tap target.
-      */}
-      <button
-        type="button"
-        aria-expanded={open}
-        data-testid="customer-card-bills-toggle"
-        onClick={() => {
-          setOpen((value) => !value)
-          setOpened(true)
-        }}
-        className="group mt-2 flex h-[var(--size-control-phone)] w-full shrink-0 items-center gap-3 text-sm font-semibold text-content-muted outline-none hover:text-content"
-      >
-        <span aria-hidden className="h-px flex-1 bg-border" />
-        {/*
-          The keyboard's ring hugs the label rather than boxing the whole
-          divider, which read as a stray orange frame [owner, 2026-10-06].
-        */}
-        <span className="flex items-center gap-1 rounded-md px-2 py-1 group-focus-visible:focus-ring">
-          {open ? 'Hide bills' : 'See bills'}
-          <ChevronDown
-            aria-hidden
-            size={16}
-            className={cn('transition-transform', open && 'rotate-180')}
-          />
-        </span>
-        <span aria-hidden className="h-px flex-1 bg-border" />
-      </button>
-      {opened && <BillList outletId={outletId} customerId={customerId} hidden={!open} />}
-    </>
-  )
-}
-
-/**
- * The bill list, exported for the Customers list's timeline
+ * A customer's bills at this outlet, in the Customers list's timeline
  * (the-customer-list-sorts-filters-and-picks, D10): `given` shows those bills
  * (a tapped day's) in place of paging the customer's whole history.
+ *
+ * **Each bill is Billing's own row**, collapsed and open, with Billing's
+ * actions, because a bill must read the same wherever a manager meets it
+ * [owner, 2026-10-06]. **Nothing is read until it is asked for**: ten row
+ * summaries, ten more as the window nears its end, and a bill's detail when
+ * that row is first opened, once.
  */
 export function BillList({
   outletId,

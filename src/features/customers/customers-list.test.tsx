@@ -15,15 +15,14 @@ import {
 import { personaFixtures } from '@/data-access/mock/fixtures/personas'
 import { SessionContext } from '@/session/context'
 import { deriveSessionScope, type Role, type Session } from '@/session/session'
-import { ChangeGatesForTest, describeChangeGate } from '@/test/change-gates'
 
 import { businessDay, rankWords, seenWords, todayBusinessDate, whenWords } from './customer-stats'
 import { filterSummary } from './customers-list'
 import { CustomersSurface } from './customers-surface'
 
 /**
- * The Customers list (the-customer-list-sorts-filters-and-picks, #86) behind
- * `customer-list-sorts-and-picks`, against the demo adapters.
+ * The Customers list (the-customer-list-sorts-filters-and-picks, #86),
+ * against the demo adapters.
  */
 
 const MOUMITA = customerIdForPhone(DEMO_REGULAR_CUSTOMER_PHONE)
@@ -75,21 +74,15 @@ function CampaignArrival() {
   return <pre data-testid="arrived">{JSON.stringify(location.state)}</pre>
 }
 
-function renderPage(
-  on: boolean,
-  role: Role = 'super_admin',
-  adapters: DataAdapters = createMockAdapters(role),
-) {
+function renderPage(role: Role = 'super_admin', adapters: DataAdapters = createMockAdapters(role)) {
   render(
     <MemoryRouter initialEntries={['/owner/customers']}>
       <SessionContext.Provider value={sessionFor(role)}>
         <AdaptersContext.Provider value={adapters}>
-          <ChangeGatesForTest on={{ 'customer-list-sorts-and-picks': on }}>
-            <Routes>
-              <Route path="/owner/customers" element={<CustomersSurface />} />
-              <Route path="/owner/campaigns/new" element={<CampaignArrival />} />
-            </Routes>
-          </ChangeGatesForTest>
+          <Routes>
+            <Route path="/owner/customers" element={<CustomersSurface />} />
+            <Route path="/owner/campaigns/new" element={<CampaignArrival />} />
+          </Routes>
         </AdaptersContext.Provider>
       </SessionContext.Provider>
     </MemoryRouter>,
@@ -97,28 +90,18 @@ function renderPage(
   return { adapters, user: userEvent.setup() }
 }
 
-describeChangeGate('customer-list-sorts-and-picks', (on) => {
-  it(
-    on ? 'is one list with a search, a Filter and the range it counts' : 'is the tabs and the card',
-    async () => {
-      renderPage(on)
-      if (on) {
-        expect(await screen.findByTestId('customer-count')).toHaveTextContent(
-          /customers · figures for last 30 days/,
-        )
-        expect(screen.getByTestId('customer-filter')).toBeInTheDocument()
-        expect(screen.queryByTestId('tab-regulars')).not.toBeInTheDocument()
-      } else {
-        expect(await screen.findByTestId('tab-regulars')).toHaveAttribute('aria-pressed', 'true')
-        expect(screen.queryByTestId('customer-filter')).not.toBeInTheDocument()
-      }
-    },
-  )
-})
-
 describe('the Customers list', () => {
+  it('is one list with a search, a Filter and the range it counts', async () => {
+    renderPage()
+    expect(await screen.findByTestId('customer-count')).toHaveTextContent(
+      /customers · figures for last 30 days/,
+    )
+    expect(screen.getByTestId('customer-filter')).toBeInTheDocument()
+    expect(screen.queryByTestId('tab-regulars')).not.toBeInTheDocument()
+  })
+
   it('shows Points and Spent on a row, and what it is sorted by under them', async () => {
-    renderPage(true)
+    renderPage()
     const row = await screen.findByTestId(`customer-${RITIKA}`)
     expect(row).toHaveTextContent(/Points\s*\d+/)
     expect(row).toHaveTextContent(/Spent\s*₹/)
@@ -126,7 +109,7 @@ describe('the Customers list', () => {
   })
 
   it('narrows to gold, offers Gold since only then, and flips a sort with a second tap', async () => {
-    const { user } = renderPage(true)
+    const { user } = renderPage()
     await screen.findByTestId('customer-count')
     await user.click(screen.getByTestId('customer-filter'))
     const sheet = screen.getByTestId('customer-filter-sheet')
@@ -153,7 +136,7 @@ describe('the Customers list', () => {
   })
 
   it('opens a row onto its rank, dishes and bill days, and a dot reads only that day', async () => {
-    const { user } = renderPage(true)
+    const { user } = renderPage()
     const row = await screen.findByTestId(`customer-${MOUMITA}`)
     await user.click(within(row).getByRole('button', { expanded: false }))
     const opened = await within(row).findByTestId('customer-opened')
@@ -168,7 +151,7 @@ describe('the Customers list', () => {
   })
 
   it('corrects the name in the header, not in a second copy of it', async () => {
-    const { user } = renderPage(true)
+    const { user } = renderPage()
     const row = await screen.findByTestId(`customer-${MOUMITA}`)
     await user.click(within(row).getByRole('button', { expanded: false }))
     await user.click(await within(row).findByTestId('customer-edit-name'))
@@ -180,7 +163,7 @@ describe('the Customers list', () => {
   })
 
   it('says who gave the gold before it is taken away', async () => {
-    const { user } = renderPage(true)
+    const { user } = renderPage()
     const row = await screen.findByTestId(`customer-${ARJUN}`)
     await user.click(within(row).getByRole('button', { expanded: false }))
     await user.click(await within(row).findByTestId('customer-revoke'))
@@ -190,7 +173,7 @@ describe('the Customers list', () => {
   })
 
   it('lets the owner pick customers and hands exactly them to a new campaign', async () => {
-    const { user } = renderPage(true)
+    const { user } = renderPage()
     await screen.findByTestId('customer-count')
     await user.click(screen.getByTestId('customer-select'))
     const bar = screen.getByTestId('customer-selection-bar')
@@ -208,7 +191,7 @@ describe('the Customers list', () => {
   })
 
   it('offers a manager no picking and no campaign filter', async () => {
-    const { user } = renderPage(true, 'franchise_admin')
+    const { user } = renderPage('franchise_admin')
     await screen.findByTestId('customer-count')
     expect(screen.queryByTestId('customer-select')).not.toBeInTheDocument()
     await user.click(screen.getByTestId('customer-filter'))

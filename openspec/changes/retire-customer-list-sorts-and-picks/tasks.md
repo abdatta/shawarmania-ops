@@ -1,0 +1,49 @@
+# Tasks: retire-customer-list-sorts-and-picks
+
+The `retire-gate` workflow (`.claude/skills/retire-gate/SKILL.md`). No gate of
+its own, and no migration in the code half. Owner and manager console only.
+
+## 0. Preconditions
+
+- [x] 0.1 The change is archived: `the-customer-list-sorts-filters-and-picks`
+  (#86), on 30 November.
+- [x] 0.2 The gate is on in production and has stayed on since its pull.
+  _(`change_gate_events`: on at 01:53 IST on 30 November, off at 13:56, on at
+  13:59, nothing since; read on 1 December.)_
+- [x] 0.3 Nothing depends on it.
+- [x] 0.4 The owner's "happy to retire it": 1 December, "Yes, all three".
+
+## 1. The retirement change — code
+
+- [x] 1.1 The toggle point in `customers-surface.tsx` keeps its on branch: the
+  page is always `CustomersList`. The off page goes with everything only it
+  used: its search, Regulars and Gold tabs and paging, `customer-card-dialog.tsx`,
+  and `CustomerBills` in `customer-bills.tsx` (its `BillList` stays, for the
+  timeline).
+- [x] 1.2 The key moves from `CHANGE_GATES` to `RETIRED_CHANGE_GATES`, and out of
+  the demo's gate words.
+- [x] 1.3 Tests: `customers-list.test.tsx`'s `describeChangeGate` block becomes
+  a plain test of the list; `customers-surface.test.tsx`, which tested only the
+  off page, goes; the `@cg-on` tag drops from `e2e/customer-list.spec.ts`; and
+  `e2e-auth/customers.spec.ts`, whose three tests were all `@cg-off`, goes.
+- [x] 1.4 `docs/` (SCREENS, DEMO_MODE) describe one list, not a gated pair. No
+  spec delta: the main specs already describe only the list since #86's sync.
+- [ ] 1.5 The local gates; the database and browser suites on Staging.
+- [ ] 1.6 Release: push to `stage`, Staging green, the owner promotes. The row is
+  left on.
+
+## 2. Wait for every phone
+
+- [ ] 2.1 The readiness check (`retire-gate` §2). Customers is on no tablet, so
+  the registered devices only need the retirement build; the owner's and
+  managers' phones reload the app before the contract Promote.
+
+## 3. The contract migration
+
+- [ ] 3.1 A migration headed `-- release: contract customer-list-sorts-and-picks`.
+  Re-run the reader query in production and on a fresh reset first; on 30
+  November production had none, so the row's retirement, plus any database
+  function only the old page read (its directory list and search reads), once
+  confirmed unused by the list.
+- [ ] 3.2 Every database gate on a fresh reset; release it through the normal
+  path.

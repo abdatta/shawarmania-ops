@@ -201,7 +201,7 @@ Design commitments:
 - **A gold member carries a star, and nothing else about their membership** (#57). It appears on the match and on the partial-number suggestion inside the dialog — before the biller accepts it, while there is still a choice to make about the order — and beside the name on the composer's customer row, on the open-order and pipeline cards, and on the shift's bill list; a manager and the owner see it again in Billing history's bill and order detail. It is drawn from the order's or bill's own snapshot, so a revocation tonight leaves lunch's order marked. No date, no actor, no figure anywhere at the counter. Offline, a customer this tablet has identified before keeps their star from what it was last told.
 - **Points and gold at the counter** (#62), only where the outlet has them on. The customer's card in the dialog shows their balance **here**, large, on its right — red below nought — and, for a customer who has paid enough here in the last thirty days, *Eligible for gold* with an **Upgrade to Gold** button. The upgrade confirms in one sentence with the end date in bold — *Check with the customer first. Once upgraded, their Gold is valid until **28 Mar 2027**.* — and needs the internet. Beside **Add discount** on the composer, **Use N points** names the most this bill may take: the balance, the outlet's cap on the bill after other discounts (the gold cap for a gold member) and never the last rupee, whichever is least. It opens a pad of its own, opening on that number, with *Balance* and *Max this bill* (and its share, *10% off*) as two plain figures; more than the max replaces *₹N off* under the number with a red *At most N on this bill*. The points then read as their own row, *Points (27)* · *From their balance*, edited or removed from the row; they fall if the order shrinks and come back up to what was asked if it grows. A balance the tablet only remembers is shown but cannot be used, and says why under the button. Changing or skipping the customer takes the points off.
 - **A number saved for the first time must carry a name.** UI only, columns still nullable. It is the only moment that name can be set: `customer_create_or_get` never rewrites a saved profile from a till, so a row saved nameless stays nameless.
-- **Customer entry is optional when placing or editing an order, even at outlets collecting details.** Order and Save changes require no identification or Skip. Payment asks for a missing number before tender, with one-tap Skip; an attached number is kept without asking twice. Collection off hides entry and skips that prompt. The customer remains optional in the database: both snapshots remain nullable, and the server links the sale to the customer itself, from the phone the command carried. **Whether the counter may read the customer list is settled, and the answer is no** (`global-customer-identity`, #32): a complete phone resolves to one business-wide customer and fills the name in; a partial number offers at most one customer this outlet has already served; and there is no browse and no list — not on the screen and not in the database behind it. A number that matches nobody, a lookup that is refused, and a lookup that is rate-limited all read the same to a biller: carry on with the bill. The autofilled name stays editable, and the name the field shows is what the bill snapshots; the saved profile is never rewritten from a till. **A new customer's name is capitalised in the field as it is typed** (`a-customer-name-is-capitalised`): each word typed all in small letters, all in capitals (three or more) or with caps lock on is capitalised in place as it is finished, at a space, a pause of about a second, or confirm, with no line or button added. A word in mixed case (`McKenzie`, `d'Souza`) or two capitals (`MD`, `SK`) is taken as meant and left alone, and once the biller deletes into or types inside a word the field corrected, it corrects nothing more until the box closes and saves exactly what it shows, which is how a biller keeps a casing on purpose. A correction changes case only and never moves the cursor; one that cannot promise that, such as while the tablet's keyboard is still composing a word, is skipped. With the gate off the name is saved exactly as typed. The owner's rename on the Customers page always saves exactly what is typed. The surface for all of this is built by #31 and made real by #10 — customer phone numbers are PII on a shared device, and the boundary landed before the screen that uses it.
+- **Customer entry is optional when placing or editing an order, even at outlets collecting details.** Order and Save changes require no identification or Skip. Payment asks for a missing number before tender, with one-tap Skip; an attached number is kept without asking twice. Collection off hides entry and skips that prompt. The customer remains optional in the database: both snapshots remain nullable, and the server links the sale to the customer itself, from the phone the command carried. **Whether the counter may read the customer list is settled, and the answer is no** (`global-customer-identity`, #32): a complete phone resolves to one business-wide customer and fills the name in; a partial number offers at most one customer this outlet has already served; and there is no browse and no list — not on the screen and not in the database behind it. A number that matches nobody, a lookup that is refused, and a lookup that is rate-limited all read the same to a biller: carry on with the bill. The autofilled name stays editable, and the name the field shows is what the bill snapshots; the saved profile is never rewritten from a till. **A new customer's name is capitalised in the field as it is typed** (`a-customer-name-is-capitalised`): each word typed all in small letters, all in capitals (three or more) or with caps lock on is capitalised in place as it is finished, at a space, a pause of about a second, or confirm, with no line or button added. A word in mixed case (`McKenzie`, `d'Souza`) or two capitals (`MD`, `SK`) is taken as meant and left alone, and once the biller deletes into or types inside a word the field corrected, it corrects nothing more until the box closes and saves exactly what it shows, which is how a biller keeps a casing on purpose. A correction changes case only and never moves the cursor; one that cannot promise that, such as while the tablet's keyboard is still composing a word, is skipped. The owner's rename on the Customers page always saves exactly what is typed. The surface for all of this is built by #31 and made real by #10 — customer phone numbers are PII on a shared device, and the boundary landed before the screen that uses it.
 - **Where the food goes is asked only where there is a choice** (#60). At an outlet offering dine-in and takeaway, two chips sit on their own row above the customer row, nothing preselected, and **Order** and **Paid** wait for a service answer; tapping a chosen chip takes it back. At an outlet offering one, every order is that one and nothing is asked; at an outlet offering neither — every outlet until somebody chooses — the composer is exactly as it was. With table numbers on, the dine-in chip opens a number pad built like the customer keypad (1 to 999, no `.`, no `00`, no leading nought, **No table** and **Done**), and then reads *Table 4* or *No table*; tapping it reopens the pad. A table another open order holds is refused in red in one line — *Table 4 is already open.* **Edit here.** — where *Edit here* opens that order exactly as its card's Edit does, and says *…is open on Counter 2.* where another tablet holds it.
 - **Packaging is a line the biller cannot remove or reprice** (#60). Marking an order takeaway at an outlet that charges adds *Packaging*, last among the lines: one bag with −/+ that stops at one (per bag), or one flat line with no controls (per order). Marking it dine-in takes it off. Where the outlet makes packaging free for gold members and the customer is one, the price is struck through and the line reads **Free**, and skipping that customer charges it again.
 - **The pipeline card leads with its number and its table follows it** (#60, revised 2026-10-05): *#12* then a *TABLE 4* tag, because the number is the one reference the bill, the kitchen and a manager share; the docked card under edit reads *Order #12 · Table 4* the same way. A card without a table wears its order type, *Takeaway* or *Dine-in*, in that same tag, so the kitchen can tell a plate from a parcel. The composer's editing header and Bills this shift still call a dine-in order by its table alone. Two open orders at one table each carry their table with a warning chip saying which they are, **1 of 2** for the older and **2 of 2** for the newer, until one is paid or cancelled. Manager bill detail shows the type and table beside the order and bill numbers.
@@ -673,47 +673,11 @@ The same screen creates and edits an outlet: code, name, location label, address
 
 An outlet can also be **marked closed**. That means the shop is not trading: it disappears from the lists accounts are assigned from, and check-ins there are refused — while an approval is never refused for that reason, so a day worked before the shop closed can still be settled afterwards. Nothing cascades. Accounts and recorded attendance are untouched, no login is revoked, and reopening is one tap; the confirmation says all of that, because an owner expecting it to cut off access would be dangerously wrong.
 
-**Customers** *(#57; one outlet at a time since #62)* — an outlet's customers, and who
-among them is gold there, in Analytics after Items and Sales. The outlet is chosen with
-the remembered chips every outlet-scoped screen uses; search, both lists and the
-card read that outlet's bills alone, and an outlet with gold off shows no Gold tab
-and no membership row. The Gold tab lists each member's end date and orders by
-**Newest** or **Recent visits**. The card adds *Gold until 28 Mar 2027*, how gold
-was given (*Given at the counter by Priya*), and the points balance here. **One search box takes a name or part of a number**:
-three characters of either, matching anywhere — letters in the saved name
-ignoring case, digits anywhere in the number, so the last few somebody remembers
-are enough — with the matched part in bold. Where fewer than twenty names match
-exactly, the same letters in order with gaps fill the rest (`mmta` finds
-`Moumta`), always ranked after the exact ones; a number never matches loosely.
-Twenty results at most, with a count of the rest and a prompt to keep typing.
-While a search is on screen the lists step aside. Beneath, **two tabs, Regulars
-first**: *Regulars* is everybody seen in the last thirty days, most visits first
-and one visit included, each with their count; *Gold* is everybody gold now,
-newest first. Each loads twenty and the next twenty as the reader nears the
-bottom, and neither tab carries a count. Spend is never on a list.
-
-**A customer opens as a card over the page, never at an address** — a URL naming a
-person with their phone number would sit in browser history and paste into a
-chat. The card reads as status rows with one icon-only control each and nothing
-at its foot: the name with a pencil that turns it into an input and itself into a
-tick (a name can be corrected and never erased); the number with `+91`; the
-membership as *Gold member since …* with a crossed-out star to revoke, or *Not a
-gold member* with a star to grant — the icon carries the verb, the text the state
-— and both directions confirm identically. Under a divider, last seen and first
-visit here, then the last thirty days as visits and *Spent*, then a divider
-labelled **See bills** (the-card-lists-every-bill). Opened, it shows this
-customer's bills at this outlet in a bordered window of its own with no drawn
-scrollbar, each as **Billing's own row** — number, Paid or Cancelled, method,
-time, biller and till, total — expanding into Billing's own detail, actions
-included. **Low egress**: nothing is read until it is opened; then ten row
-summaries, ten more only as the window nears its end, and a bill's items,
-payments and customer only when its row is first opened. The card never
-outgrows the screen: the window gives way first. A change on the card is laid over the rows already on screen rather than
-reloading the list.
-
-**Customers as one list** (#86, behind `customer-list-sorts-and-picks`;
-`the-customer-list-sorts-filters-and-picks`). The tabs and the card give way to
-one list of everybody the outlet has served, with the search and **Billing's
+**Customers** *(#57; one outlet at a time since #62; one list since #86,
+`the-customer-list-sorts-filters-and-picks`)* — an outlet's customers, and who among
+them is gold there, in Analytics after Items and Sales, the outlet chosen with the
+remembered chips every outlet-scoped screen uses. One list of everybody the outlet
+has served, with the search and **Billing's
 Filter button**: what is in force reads as one orange line under them with
 **Clear**, and the count line says what the figures cover (*198 customers ·
 figures for last 30 days*). The sheet, top to bottom: **Sort by** (Last visit,
@@ -749,8 +713,7 @@ not only the rows loaded, *2 of 198*, **Campaign** with the megaphone, and
 **Cancel**), ticks stay through filter changes, and **Campaign** opens New
 campaign with exactly those customers chosen, handed over in the navigation and
 never in the address; past 5,000 it says to narrow the list. A manager's page
-is the same over their outlets, without Select or Sent a campaign. With the
-gate off the page is the tabs and the card above.
+is the same over their outlets, without Select or Sent a campaign.
 
 **Team** — every person across all outlets. Create one account at one or
 several outlets, issue a fresh one-time code, correct another person's

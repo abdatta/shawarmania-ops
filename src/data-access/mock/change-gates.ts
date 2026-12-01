@@ -53,14 +53,7 @@ const WORDS: Record<
     offMeans: 'PB is not in the build code.',
     changeNumber: 75,
   },
-  'customer-list-sorts-and-picks': {
-    title: 'Customer list',
-    onMeans:
-      'Customers is one list you sort and filter, with Points and Spent on each row, rows that open in place onto the customer’s figures, dishes and bills, and customers you can pick to start a campaign.',
-    offMeans:
-      'Customers shows the Regulars and Gold tabs and opens a customer as a card, as today.',
-    changeNumber: 86,
-  },
+
   'tax-invoice': {
     title: 'Tax invoice',
     onMeans:

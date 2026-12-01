@@ -68,8 +68,7 @@ import { visitsLabel } from './visits-label'
 
 /**
  * The owner's customers as one list they sort, filter and pick from
- * (the-customer-list-sorts-filters-and-picks, #86), behind
- * `customer-list-sorts-and-picks`. Every decision is in that change's
+ * (the-customer-list-sorts-filters-and-picks, #86). Every decision is in that change's
  * `design.md`, D1–D14, each with the owner's date; the ones most often got
  * backwards are named at the top of its `tasks.md`.
  *

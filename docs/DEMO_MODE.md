@@ -250,8 +250,7 @@ gold-only setting is shown in both places as one value. Turn **Gold members** of
 and every gold line disappears from the page, the Customers surface and the
 counter; turn it back on and press **Cancel**. **Kanchrapara** starts all off.
 
-**Then Customers, from Analytics** (#86, `customer-list-sorts-and-picks`, on in the
-demo). It opens on Kalyani as one list, most recently seen first, each row
+**Then Customers, from Analytics** (#86). It opens on Kalyani as one list, most recently seen first, each row
 reading *Points · Spent* over the last 30 days and when they were last seen.
 Open **Filter**: pick **Gold** under Members and watch **Gold since** appear
 among the sorts; tap **Spent**, then tap it again to flip it lowest first, and
@@ -259,26 +258,10 @@ read the orange line under the search. **Clear** it. Open *Moumta Ghosh* in
 place: her figures beside all time with their ranks, her three dishes, and her
 bills as a timeline; tap a dot for that day's bill. Correct her name with the
 pencil, in the header. Then **Select**, tick two customers and press
-**Campaign**: New campaign opens with exactly them chosen. To see the page as it
-was, turn **Customer list** off on the demo's Change gates page; the walk below
-is that page.
-
-**Customers with the gate off** (#57; one outlet at a time since #62). It opens on
-Kalyani, with the outlet chips above, and on **Regulars** — everybody seen there in
-the last thirty days, most visits first — and the top of it is *Moumta Ghosh*, the
-most frequent customer and not gold: the owner's obvious candidate. Open her card
-over the list: it shows her points balance here. Correct the misspelt name with the
-pencil, and upgrade her to Gold with the star; the card now reads *Gold until* six
-months from today. Switch to the **Gold** tab and she is there, newest first, with
-her end date; switch the order to **Recent visits**. *Arjun Das* was upgraded at the
-counter, and his card says by whom. Search `ghosh`, then `0104`, then `mmta` — a name,
-the last digits of a number, and letters in order with gaps — and watch the
-matched part go bold. *Ritika Sen* lost gold once and got it back, so her card
-reads from the second grant; *Sourav Pal* is on no list, because nothing he did is
-in the last thirty days, yet his card still says when he was last seen. Now go to
-the counter as the Biller and key Ritika's or Moumita's number: the star is on the
-match before it is accepted, on the order's card and on the bill. Back as the
-owner, revoke Moumita's gold: the order already rung keeps its star, because it
+**Campaign**: New campaign opens with exactly them chosen. Now go to the counter
+as the Biller and key Ritika's or Moumita's number: the star is on the match before
+it is accepted, on the order's card and on the bill. Back as the owner, take
+Moumita's gold away in her row: the order already rung keeps its star, because it
 records what was true when it was rung.
 
 **2 — The manager, where the numbers come from** (Admin in the banner)
@@ -293,11 +276,10 @@ records what was true when it was rung.
 
 **Customers** — the owner's surface over Kalyani's customers only. *Sourav* has
 only ever bought at Kanchrapara, so he cannot be found here at all.
-Open *Arjun Das*, who has only bought at Kalyani: the pencil and the star are
-there. Open *Ritika Sen*, who has bought at both: the pencil is not, and one
-sentence says why — but the star is, because gold at Kalyani is Kalyani's to give
-(#62). The card says *First visit here*, and its figures count Kalyani's bills
-alone.
+Open *Arjun Das* in place, who has only bought at Kalyani: the pencil and the
+star are there. Open *Ritika Sen*, who has bought at both: the pencil is not, but
+the star is, because gold at Kalyani is Kalyani's to give (#62). Her figures count
+Kalyani's bills alone.
 
 **3 — The counter, which never blocks** (Biller)
 
