@@ -104,8 +104,8 @@ goes below the total, never above it (sketch).
 
   _(30 November: answered, design → The accountant's answers. `effective_from`
   is 2026-12-01; the GSTIN, legal name and Regular registration are as the
-  REG-06 certificate states; the address is the café's, B-10/265, Kalyani,
-  Nadia, West Bengal 741235, not the head office.)_
+  REG-06 certificate states, and so is the address: the LLP's registered
+  A-10/399, on the accountant's answer of 1 December.)_
 
   _(1 December, about 01:50 IST, café closed: the landing Worker c8896b3
   deployed, falling back to v1 until the Promote; the owner approved the
@@ -113,7 +113,10 @@ goes below the total, never above it (sketch).
   inserted, effective 2026-12-01; `tax-invoice` turned on by
   `change_gate_force` on the owner's word. A 30 November bill's live receipt
   still reads as before, tender and all. The first bill of business day
-  2026-12-01 is the first tax invoice.)_
+  2026-12-01 is the first tax invoice. At 11:15 IST, with no bill of 1
+  December yet, the row's address was corrected from the café's B-10/265 to
+  the registered A-10/399, with the append-only trigger held off for that one
+  guarded update and restored.)_
 - [ ] 6.5 **PHASE GATE** (ROADMAP #87): with `tax-invoice` on, a Kalyani Cafe
   bill's online receipt and its PDF read "Tax invoice", carry GSTIN
   19ABAFD3896L1ZV under the outlet's name and state the GST included in the

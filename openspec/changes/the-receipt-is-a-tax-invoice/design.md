@@ -51,7 +51,7 @@ GST (owner, 2026-11-30), at 5% (Prithwish Chatterjee, the LLP's accountant,
 │           [ Download PDF ]           │
 └──────────────────────────────────────┘
           Shawarmania · Kalyani Cafe
- De & Datta LLP · B-10/265, Kalyani, Nadia, WB 741235   new: replaces "Operated by"
+ De & Datta LLP · A-10/399, Kalyani, Nadia, WB 741235   new: replaces "Operated by"
 ```
 
 The owner's notes on the first draft: the GSTIN belongs under the heading, not
@@ -273,10 +273,11 @@ The questions put to the accountant before the gate goes on, and what came back:
    invoices and stay as they were: those receipts keep today's look, and their
    filing is the accountant's from the bill totals.
 6. **Address.** The GST certificate (REG-06, in the LLP's Drive) names one place
-   of business, A-10/399, Kalyani: the LLP's head office, not the café, with no
-   additional place of business. The owner does not want the head office on a
-   customer's receipt. A tax invoice must still carry the supplier's address
-   (CGST Rules, rule 46), so the receipt carries **the café's**: *B-10/265,
-   Kalyani, Nadia, West Bengal 741235*, as its Google Maps listing states it,
-   without the landmark (owner, 2026-11-30). The accountant is to add the café
-   to the registration as an additional place of business, in the same words.
+   of business, A-10/399, Kalyani, the LLP's registered office, with no
+   additional place of business. A tax invoice must carry the supplier's
+   address (CGST Rules, rule 46), and the accountant's answer is **the LLP's
+   registered address, as the certificate states it** (Shawarmania Legal group,
+   2026-12-01): *A-10/399, Kalyani, Nadia, West Bengal 741235*. The owner had
+   first chosen the café's B-10/265 to keep the head office off receipts; the
+   row went in with it at release and was corrected to A-10/399 at 11:15 IST,
+   before the day's first bill, the only edit the append-only table has had.
