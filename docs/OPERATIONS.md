@@ -453,9 +453,8 @@ so Supabase serves each photo once per edge. A changed photo reaches the page
 within the menu's cache minute, as a new address. To look at the bucket, open
 Storage → `menu-photos` in the project's dashboard; a file no row names is a
 leftover from an interrupted upload or a failed delete, harmless and safe to
-remove. The app no longer asks the `dish-photos` gate (retired in code on 30
-November); until its contract migration the database still reads the row,
-which stays on.
+remove. Nothing asks a gate any more: `dish-photos` was retired in code on 30
+November and in the database on 3 December.
 
 ## The customer's receipt link *(#54)*
 

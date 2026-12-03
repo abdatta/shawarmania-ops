@@ -1,12 +1,13 @@
--- A dish's photo (a-dish-can-show-its-photo, #84, behind `dish-photos`).
+-- A dish's photo (a-dish-can-show-its-photo, #84; its gate `dish-photos` is
+-- retired, and every case here runs with its row reading off).
 --
 -- Held here: the photo row and the photo files belong to the dish's outlet, by
 -- the database, for a hand-crafted request as much as a screen; nobody writes
--- the row but the two functions, which refuse while the gate is off, for a
--- biller, for another outlet, for a removed dish and for files not all
--- uploaded under that outlet; the table refuses a bad key, format, shape or
--- framing; and the Worker's two reads send a photo only while the gate is on,
--- never the kept original, and leave `public_menu` as it was.
+-- the row but the two functions, which refuse a biller, another outlet, a
+-- removed dish and files not all uploaded under that outlet; the table refuses
+-- a bad key, format, shape or framing; and the Worker's two reads send a
+-- photographed dish's photo, never the kept original, and leave `public_menu`
+-- as it was.
 
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -70,7 +71,8 @@ returns jsonb language sql as $$
     '{"x":0,"y":0.1,"w":1,"h":0.75}', '{"x":0.25,"y":0.1,"w":0.5,"h":0.6667}')
 $$;
 
-update public.change_gates set enabled = true where key = 'dish-photos';
+select is((select (enabled, retired_at is not null) from public.change_gates where key = 'dish-photos'),
+  (false, true), 'dish-photos is retired and reads off, and nothing below asks it');
 
 -- ---------------------------------------------------------------------------
 -- 1. The table refuses what is not a photo, and names only the dish's outlet.
@@ -152,15 +154,6 @@ select is(public.may_reach_menu_photo(:'KAL' || '/' || :'K1' || '.webp'), true,
   'while the outlet''s own manager may');
 select pg_temp.as_postgres();
 
-update public.change_gates set enabled = false where key = 'dish-photos';
-select pg_temp.impersonate(:'FA_KAL');
-select throws_ok(
-  format($q$insert into storage.objects (bucket_id, name) values ('menu-photos', %L)$q$,
-    :'KAL' || '/' || :'K2' || '.webp'),
-  '42501', null, 'with dish-photos off, not even the manager reaches the bucket');
-select pg_temp.as_postgres();
-update public.change_gates set enabled = true where key = 'dish-photos';
-
 -- ---------------------------------------------------------------------------
 -- 3. Setting a photo: the files first, under the dish's own outlet.
 
@@ -214,17 +207,6 @@ select pg_temp.impersonate(:'OWNER');
 select is(pg_temp.set_photo(:'DISH', :'K2'),
   jsonb_build_object('key', :'K1', 'format', 'webp', 'sourceKey', :'SRC', 'sourceFormat', 'webp'),
   'the owner replaces it, and is told what it replaced');
-
--- The gate off: neither function moves.
-select pg_temp.as_postgres();
-update public.change_gates set enabled = false where key = 'dish-photos';
-select pg_temp.impersonate(:'FA_KAL');
-select throws_ok(format('select pg_temp.set_photo(%L, %L)', :'DISH', :'K1'),
-  'P0001', null, 'with dish-photos off, setting a photo is refused');
-select throws_ok(format('select public.clear_menu_item_photo(%L)', :'DISH'),
-  'P0001', null, 'and so is clearing one');
-select pg_temp.as_postgres();
-update public.change_gates set enabled = true where key = 'dish-photos';
 
 -- Clearing hands back what it took off; setting it again restores it.
 select pg_temp.impersonate(:'FA_KAL');
@@ -282,21 +264,8 @@ select is(
   jsonb_build_object('key', :'K2', 'format', 'webp', 'aspect', '4:3'),
   'a highlighted dish carries its photo too');
 
--- The gate off: no photo anywhere, no file.
-select pg_temp.as_postgres();
-update public.change_gates set enabled = false where key = 'dish-photos';
-set local role service_role;
-select is(
-  (select count(*)::int from jsonb_array_elements(public.public_menu_v2((select value from fixture where name = 'kal_slug')) -> 'sections') s,
-          jsonb_array_elements(s -> 'items') item
-    where item -> 'photo' <> 'null'::jsonb),
-  0, 'with dish-photos off, public_menu_v2 sends no photo');
-select is(public.public_menu_photo((select value from fixture where name = 'kal_slug'), :'K2'), null::jsonb,
-  'and public_menu_photo names no file');
-select pg_temp.as_postgres();
-update public.change_gates set enabled = true where key = 'dish-photos';
-
 -- A removed dish: its photo is no longer served, and cannot be set.
+select pg_temp.as_postgres();
 update public.menu_items set is_active = false where id = :'DISH';
 set local role service_role;
 select is(public.public_menu_photo((select value from fixture where name = 'kal_slug'), :'K2'), null::jsonb,

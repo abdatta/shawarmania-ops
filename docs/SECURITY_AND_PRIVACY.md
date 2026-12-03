@@ -317,10 +317,10 @@ adds is shown to anyone reading the menu, so nothing in one may be private.
 The bucket `menu-photos` is private: customers never fetch from Supabase.
 The Worker reads a file with the service-role key only when
 `public_menu_photo` names it — the current photo of an active dish at a trading
-outlet, while `dish-photos` is on — so a guessed key, a replaced photo and the
+outlet — so a guessed key, a replaced photo and the
 kept originals (used only for re-framing) are never served. Photo addresses
 carry a content hash, never an outlet or dish id. Inside ops, the bucket's
-policies admit the owner and that outlet's manager only, while the gate is on.
+policies admit the owner and that outlet's manager only.
 
 **The customer's bill receipt** is the one that needs a design:
 `shawarmania.in/bill?t=<token>` is opened by whoever holds the link. Everything below

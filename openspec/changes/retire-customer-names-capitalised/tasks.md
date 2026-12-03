@@ -36,14 +36,19 @@ its own, and no migration in the code half. Counter runtime.
 
 ## 2. Wait for every tablet
 
-- [ ] 2.1 The readiness check (`retire-gate` §2): every registered device on the
+- [x] 2.1 The readiness check (`retire-gate` §2): every registered device on the
   retirement build or later, and three services on it. The name field is on the
   counter tablet only.
+  _(3 December, 10:05 IST: Cafe Laptop, Conti Kitchen and Shawarma Kitchen all
+  report `eb822665`, which contains `3d2e4fc1`; Kalyani Cafe traded 30 November,
+  1 and 2 December since Deploy 46381237065.)_
 
 ## 3. The contract migration
 
-- [ ] 3.1 A migration headed `-- release: contract customer-names-capitalised`.
+- [x] 3.1 A migration headed `-- release: contract customer-names-capitalised`.
   Re-run the reader query in production and on a fresh reset first; on 30
   November production had none, so it is likely the row's retirement alone.
+  _(`20261203000000_contract_customer_names_capitalised.sql`; none on 3
+  December either, so it retires the row alone.)_
 - [ ] 3.2 Every database gate on a fresh reset; release it through the normal
   path.
