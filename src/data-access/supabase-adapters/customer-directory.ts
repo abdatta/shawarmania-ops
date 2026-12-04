@@ -1,7 +1,6 @@
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js'
 
 import { normalizeIndianPhone } from '../../../shared/phone'
-import { parseCustomerQuery } from '@/domain'
 import {
   CustomerActionError,
   DIRECTORY_PAGE_SIZE,
@@ -9,7 +8,6 @@ import {
   type DirectoryBillDay,
   type DirectoryBrowseRow,
   type DirectoryCustomerCard,
-  type DirectoryCustomerRow,
   type DirectoryOpened,
 } from '../adapters'
 import type { Database, Json } from '../database.types'
@@ -33,40 +31,6 @@ export function createSupabaseCustomerDirectoryAdapter(
   client: SupabaseClient<Database>,
 ): CustomerDirectoryAdapter {
   return {
-    async list(outletId, which, offset, order = 'newest') {
-      const { data, error } = await client.rpc('customer_directory_list', {
-        p_outlet: outletId,
-        p_list: which,
-        p_offset: offset,
-        p_order: order,
-      })
-      if (error) throw toDirectoryError(error, 'read')
-      const rows = data ?? []
-      // One row past a page comes back when there is a next one, so the list
-      // knows to keep going without asking for a count.
-      return {
-        rows: rows.slice(0, DIRECTORY_PAGE_SIZE).map(toRow),
-        next: rows.length > DIRECTORY_PAGE_SIZE ? offset + DIRECTORY_PAGE_SIZE : null,
-      }
-    },
-
-    async search(outletId, query) {
-      // Below three of either there is nothing to ask, and nobody is asked.
-      if (parseCustomerQuery(query).kind === 'too-short') return { matches: [], more: 0 }
-      const { data, error } = await client.rpc('customer_directory_search', {
-        p_outlet: outletId,
-        p_query: query,
-      })
-      if (error) throw toDirectoryError(error, 'read')
-      const rows = data ?? []
-      return {
-        matches: rows.map(toRow),
-        // Each row carries how many matched in all; the rest are a count, and
-        // the way to them is a longer query.
-        more: Math.max(0, (rows[0]?.matched ?? 0) - rows.length),
-      }
-    },
-
     async card(outletId, customerId) {
       const { data, error } = await client.rpc('customer_directory_card', {
         p_outlet: outletId,
@@ -148,24 +112,6 @@ export function createSupabaseCustomerDirectoryAdapter(
       }
       return toOpened(row)
     },
-  }
-}
-
-function toRow(row: {
-  id: string
-  phone: string
-  name: string | null
-  is_member: boolean
-  member_until: string | null
-  visits_30d: number
-}): DirectoryCustomerRow {
-  return {
-    id: row.id,
-    phone: normalizeIndianPhone(row.phone) ?? row.phone,
-    name: row.name,
-    tier: row.is_member ? 'gold' : null,
-    memberUntil: row.is_member ? row.member_until : null,
-    visits30d: row.visits_30d,
   }
 }
 

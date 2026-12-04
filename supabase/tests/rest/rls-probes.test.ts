@@ -92,6 +92,20 @@ const SHARED_CUSTOMER = {
 /** In the directory, and served at no outlet by the seed: nobody's outlet customer. */
 const UNSERVED_CUSTOMER_ID = '80000000-0000-4000-a000-000000000002'
 
+// The Customers list's query as it opens, over all time.
+const EVERYBODY_ALL_TIME = {
+  range: { kind: 'all' },
+  sort: 'last_visit',
+  descending: true,
+  lastVisit: { kind: 'any' },
+  spentAtLeastPaise: null,
+  visits: { kind: 'any' },
+  points: 'any',
+  gold: 'any',
+  campaigns: { kind: 'any' },
+  search: '',
+}
+
 type Client = SupabaseClient<Database>
 
 function anonClient(): Client {
@@ -993,12 +1007,16 @@ describe('the global customer directory', () => {
   ])('%s calling the management path is refused', async (_who, email) => {
     const client = (await session(email)).client
     for (const call of [
-      client.rpc('customer_directory_list', {
+      client.rpc('customer_directory_browse', {
         p_outlet: OUTLETS.kalyani,
-        p_list: 'regulars',
+        p_query: EVERYBODY_ALL_TIME,
         p_offset: 0,
       }),
-      client.rpc('customer_directory_search', { p_outlet: OUTLETS.kalyani, p_query: '9000' }),
+      client.rpc('customer_directory_browse', {
+        p_outlet: OUTLETS.kalyani,
+        p_query: { ...EVERYBODY_ALL_TIME, search: '9000' },
+        p_offset: 0,
+      }),
       client.rpc('customer_directory_card', {
         p_outlet: OUTLETS.kalyani,
         p_customer: SHARED_CUSTOMER.id,

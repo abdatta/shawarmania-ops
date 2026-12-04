@@ -249,8 +249,7 @@ select is(
                             'app_customer_directory_outlets', 'customer_directory_reach',
                             'customer_directory_activity', 'customer_directory_may_edit',
                             'customer_directory_require_editable',
-                            'customer_directory_card', 'customer_directory_list',
-                            'customer_directory_search', 'customer_rename',
+                            'customer_directory_card', 'customer_rename',
                             'customer_membership_grant', 'customer_membership_revoke',
                             -- a-regular-earns-points-and-gold (#62): the points
                             -- ledger and its readers, gold per outlet, and the
@@ -439,13 +438,13 @@ select is(
   'a Franchise Admin cannot read a customer their outlet has never served');
 
 select pg_temp.impersonate('10000000-0000-4000-a000-00000000000a'::uuid);
-select throws_ok($q$ select * from public.customer_directory_list(
-    '00000000-0000-4000-a000-000000000001', 'regulars', 0) $q$,
+select throws_ok($q$ select * from public.customer_directory_browse(
+    '00000000-0000-4000-a000-000000000001', '{"range":{"kind":"all"},"sort":"last_visit","descending":true,"lastVisit":{"kind":"any"},"spentAtLeastPaise":null,"visits":{"kind":"any"},"points":"any","gold":"any","campaigns":{"kind":"any"},"search":""}'::jsonb, 0) $q$,
   '42501', null, 'a Biller calling the management path is refused');
 
 select pg_temp.impersonate('10000000-0000-4000-a000-000000000004'::uuid);
-select throws_ok($q$ select * from public.customer_directory_search(
-    '00000000-0000-4000-a000-000000000001', '9000') $q$,
+select throws_ok($q$ select * from public.customer_directory_browse(
+    '00000000-0000-4000-a000-000000000001', '{"range":{"kind":"all"},"sort":"last_visit","descending":true,"lastVisit":{"kind":"any"},"spentAtLeastPaise":null,"visits":{"kind":"any"},"points":"any","gold":"any","campaigns":{"kind":"any"},"search":""}'::jsonb || '{"search":"9000"}'::jsonb, 0) $q$,
   '42501', null, 'a counter device calling the management path is refused');
 
 reset role;

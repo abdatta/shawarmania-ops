@@ -3,9 +3,8 @@ import { describe, expect, it } from 'vitest'
 import {
   CUSTOMER_BILLS_PAGE_SIZE,
   CustomerActionError,
-  DIRECTORY_PAGE_SIZE,
-  DIRECTORY_SEARCH_LIMIT,
   type AppRole,
+  type DirectoryBrowseQuery,
 } from '../adapters'
 import { withGoldSwitched } from '@/domain'
 
@@ -56,13 +55,26 @@ const ARJUN = customerIdForPhone(DEMO_MEMBER_CUSTOMER_PHONE)
 const MOUMITA = customerIdForPhone(DEMO_REGULAR_CUSTOMER_PHONE)
 const SOURAV = customerIdForPhone(DEMO_LAPSED_CUSTOMER_PHONE)
 
+// The Customers list as it opens: everybody, most recently seen first.
+const EVERYBODY: DirectoryBrowseQuery = {
+  range: { kind: 'all' },
+  sort: 'last_visit',
+  descending: true,
+  lastVisit: { kind: 'any' },
+  spentAtLeastPaise: null,
+  visits: { kind: 'any' },
+  points: 'any',
+  gold: 'any',
+  campaigns: { kind: 'any' },
+  search: '',
+}
+
 describe('the owner customer path — who may use it', () => {
   it.each(['biller', 'employee'] as AppRole[])('refuses %s on every method', async (role) => {
     const { customerDirectory } = session(role).adapters
     const calls = [
-      () => customerDirectory.list(K, 'regulars', 0),
-      () => customerDirectory.list(K, 'members', 0),
-      () => customerDirectory.search(K, 'ritika'),
+      () => customerDirectory.browse(K, EVERYBODY, 0),
+      () => customerDirectory.browse(K, { ...EVERYBODY, search: 'ritika' }, 0),
       () => customerDirectory.card(K, RITIKA),
       () => customerDirectory.rename(K, RITIKA, 'Somebody'),
       () => customerDirectory.grantMembership(K, MOUMITA),
@@ -95,14 +107,13 @@ describe('a manager’s directory — their own outlets only', () => {
 
   it('finds only customers the outlet has served, and reads no other outlet', async () => {
     const { customerDirectory } = session('franchise_admin').adapters
-    const members = await customerDirectory.list(K, 'members', 0)
-    const regulars = await customerDirectory.list(K, 'regulars', 0)
-    const everyone = [...members.rows, ...regulars.rows].map((row) => row.id)
+    const everyone = (await customerDirectory.browse(K, EVERYBODY, 0)).rows.map((row) => row.id)
     expect(everyone).toEqual(expect.arrayContaining([RITIKA, ARJUN, MOUMITA]))
     expect(everyone).not.toContain(SOURAV)
-    await expect(customerDirectory.search(K, 'pal')).resolves.toEqual({ matches: [], more: 0 })
+    const pal = await customerDirectory.browse(K, { ...EVERYBODY, search: 'pal' }, 0)
+    expect(pal.rows).toEqual([])
     // Kanchrapara is not theirs: asked about, it is refused outright.
-    await expect(customerDirectory.list(N, 'regulars', 0)).rejects.toMatchObject({
+    await expect(customerDirectory.browse(N, EVERYBODY, 0)).rejects.toMatchObject({
       code: 'not_permitted',
     })
   })
@@ -187,158 +198,6 @@ describe('a manager’s directory — their own outlets only', () => {
   })
 })
 
-describe('the owner customer path — finding somebody', () => {
-  it('finds by a complete number however it was typed', async () => {
-    const { customerDirectory } = session().adapters
-    for (const typed of ['90000 00104', '+91 90000 00104', '9000000104']) {
-      const { matches } = await customerDirectory.search(K, typed)
-      expect(matches.map((row) => row.id)).toEqual([MOUMITA])
-    }
-    await expect(customerDirectory.search(K, '9000000999')).resolves.toEqual({
-      matches: [],
-      more: 0,
-    })
-  })
-
-  it('finds by the digits somebody remembers, anywhere in the number', async () => {
-    const { customerDirectory } = session().adapters
-    const { matches } = await customerDirectory.search(K, '0104')
-    expect(matches.map((row) => row.id)).toEqual([MOUMITA])
-  })
-
-  it('finds by any part of a name, ignoring case — misspelt names included', async () => {
-    const { customerDirectory } = session().adapters
-    await expect(customerDirectory.search(K, 'ghosh')).resolves.toMatchObject({
-      matches: [{ id: MOUMITA, name: 'Moumta Ghosh' }],
-    })
-    const { matches } = await customerDirectory.search(K, 'RIT')
-    expect(matches.map((row) => row.name)).toEqual(expect.arrayContaining(['Ritika Sen']))
-  })
-
-  it('falls back to the same letters in order when exact matches leave room', async () => {
-    const { customerDirectory } = session().adapters
-    // `mmta` is not a run in any name, but it is M-m-ta in `Moumta Ghosh`.
-    const { matches } = await customerDirectory.search(K, 'mmta')
-    expect(matches.map((row) => row.id)).toEqual([MOUMITA])
-  })
-
-  it('puts exact name matches ahead of loose ones', async () => {
-    const { data, adapters } = session()
-    // "Sita" contains `sita` exactly; "Suresh Iyer Tata" only loosely.
-    data.customers.byPhone.set('+919876500001', {
-      id: 'loose',
-      phone: '+919876500001',
-      name: 'Suresh Iyer Tata',
-      createdAt: '2026-09-01T00:00:00.000Z',
-    })
-    servedAt(data, 'loose')
-    data.customers.byPhone.set('+919876500002', {
-      id: 'exact',
-      phone: '+919876500002',
-      name: 'Sita Das',
-      createdAt: '2026-09-01T00:00:00.000Z',
-    })
-    servedAt(data, 'exact')
-    const { matches } = await adapters.customerDirectory.search(K, 'sita')
-    expect(matches.map((row) => row.id)).toEqual(['exact', 'loose'])
-  })
-
-  it('answers nothing, rather than everybody, below the minimums', async () => {
-    const { customerDirectory } = session().adapters
-    await expect(customerDirectory.search(K, '')).resolves.toEqual({ matches: [], more: 0 })
-    await expect(customerDirectory.search(K, 'r')).resolves.toEqual({ matches: [], more: 0 })
-    await expect(customerDirectory.search(K, 'ri')).resolves.toEqual({ matches: [], more: 0 })
-    await expect(customerDirectory.search(K, '90')).resolves.toEqual({ matches: [], more: 0 })
-  })
-
-  it('bounds the results and counts the rest', async () => {
-    const { data, adapters } = session()
-    for (let n = 0; n < 30; n += 1) {
-      const phone = `+9198765${String(n).padStart(5, '0')}`
-      data.customers.byPhone.set(phone, {
-        id: `extra-${n}`,
-        phone,
-        name: `Rahul ${n}`,
-        createdAt: '2026-09-01T00:00:00.000Z',
-      })
-      servedAt(data, `extra-${n}`)
-    }
-    const { matches, more } = await adapters.customerDirectory.search(K, 'rahul')
-    expect(matches).toHaveLength(DIRECTORY_SEARCH_LIMIT)
-    expect(more).toBe(30 - DIRECTORY_SEARCH_LIMIT)
-  })
-
-  it('puts the customer seen most recently first', async () => {
-    const { customerDirectory } = session().adapters
-    // Every demo number contains `0000`; at Kanchrapara, Sourav, who stopped
-    // coming, is last.
-    const { matches } = await customerDirectory.search(N, '0000')
-    expect(matches.at(-1)?.id).toBe(SOURAV)
-  })
-
-  it('lists the current members, newest grant first', async () => {
-    const { customerDirectory } = session().adapters
-    const members = await customerDirectory.list(K, 'members', 0)
-    // Arjun's one grant is more recent than Ritika's second.
-    expect(members.rows.map((row) => row.id)).toEqual([ARJUN, RITIKA])
-    expect(members.rows.every((row) => row.tier === 'gold')).toBe(true)
-    expect(members.next).toBeNull()
-  })
-
-  it('ranks everybody seen this month by visits, one visit included, and leaves out who stopped coming', async () => {
-    const { customerDirectory } = session().adapters
-    const page = await customerDirectory.list(K, 'regulars', 0)
-    const regulars = page.rows
-
-    // Moumita is the obvious candidate: the most visits, and not a member.
-    expect(regulars[0]).toMatchObject({ id: MOUMITA, tier: null })
-    // A single visit still counts; it simply ranks last.
-    expect(regulars.at(-1)?.visits30d).toBe(1)
-    const counts = regulars.map((row) => row.visits30d)
-    expect([...counts].sort((a, b) => b - a)).toEqual(counts)
-    expect(regulars.map((row) => row.id)).not.toContain(SOURAV)
-    expect(counts.every((count) => count > 0)).toBe(true)
-  })
-})
-
-describe('paging a list', () => {
-  it('walks the whole list twenty at a time, nobody twice and nobody missed', async () => {
-    const { data, adapters } = session()
-    // Thirty extra gold members — the size the owner expects the list to reach.
-    for (let n = 0; n < 30; n += 1) {
-      const phone = `+9198765${String(n).padStart(5, '0')}`
-      data.customers.byPhone.set(phone, {
-        id: `extra-${String(n).padStart(2, '0')}`,
-        phone,
-        name: `Member ${n}`,
-        createdAt: '2026-09-01T00:00:00.000Z',
-      })
-      data.customers.memberships.push({
-        customerId: `extra-${String(n).padStart(2, '0')}`,
-        outletId: OUTLET_KALYANI_ID,
-        grantedAt: '2026-09-10T12:00:00.000Z',
-        grantedBy: 'owner',
-        grantedVia: 'management',
-        counterDeviceId: null,
-        expiresAt: '2027-03-10T12:00:00.000Z',
-        revokedAt: null,
-        revokedBy: null,
-      })
-    }
-
-    const first = await adapters.customerDirectory.list(K, 'members', 0)
-    expect(first.rows).toHaveLength(DIRECTORY_PAGE_SIZE)
-    expect(first.next).toBe(DIRECTORY_PAGE_SIZE)
-
-    const second = await adapters.customerDirectory.list(K, 'members', first.next!)
-    expect(second.rows).toHaveLength(12)
-    expect(second.next).toBeNull()
-
-    const ids = [...first.rows, ...second.rows].map((row) => row.id)
-    expect(new Set(ids).size).toBe(32)
-  })
-})
-
 describe('the owner customer path — the card and its figures', () => {
   it('reports thirty days of visits and spend at the outlet, one bill a visit, voids as nothing', async () => {
     const { data, adapters } = session()
@@ -381,8 +240,7 @@ describe('the owner customer path — the card and its figures', () => {
     const { data, adapters } = session()
     const before = JSON.stringify([...data.customers.byPhone.values()])
     await adapters.customerDirectory.card(K, RITIKA)
-    await adapters.customerDirectory.list(K, 'regulars', 0)
-    await adapters.customerDirectory.list(K, 'members', 0)
+    await adapters.customerDirectory.browse(K, EVERYBODY, 0)
     expect(JSON.stringify([...data.customers.byPhone.values()])).toBe(before)
     for (const profile of data.customers.byPhone.values()) {
       expect(Object.keys(profile).sort()).toEqual(['createdAt', 'id', 'name', 'phone'])

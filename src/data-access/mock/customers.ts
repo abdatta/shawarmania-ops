@@ -20,7 +20,6 @@ import type { Tables } from '../database.types'
 import {
   CustomerActionError,
   DIRECTORY_PAGE_SIZE,
-  DIRECTORY_SEARCH_LIMIT,
   PARTIAL_PHONE_MIN_DIGITS,
   type AppRole,
   type CustomerIdentity,
@@ -32,7 +31,6 @@ import {
   type DirectoryBrowseRow,
   type DirectoryOpened,
   type DirectoryRange,
-  type DirectoryCustomerRow,
   type DirectoryScope,
   type CustomerDirectoryAdapter,
 } from '../adapters'
@@ -1044,18 +1042,6 @@ export function createMockCustomerDirectoryAdapter(
     }
   }
 
-  const row = (profile: DemoCustomerProfile, outletId: string): DirectoryCustomerRow => {
-    const spell = spellHere(profile, outletId)
-    return {
-      id: profile.id,
-      phone: profile.phone,
-      name: profile.name,
-      tier: spell ? 'gold' : null,
-      memberUntil: spell?.expiresAt ?? null,
-      visits30d: figures(profile, outletId).visits30d,
-    }
-  }
-
   const card = (profile: DemoCustomerProfile, outletId: string): DirectoryCustomerCard => {
     const { visits30d, spend30dPaise, lastSeenAt, firstSeenAt } = figures(profile, outletId)
     const spell = spellHere(profile, outletId)
@@ -1332,81 +1318,6 @@ export function createMockCustomerDirectoryAdapter(
   }
 
   return {
-    async list(outletId, which, offset, order = 'newest') {
-      requireOutlet(outletId)
-      const profiles = reachableProfiles(outletId)
-      // Each order is total, down to the id, so offset paging neither repeats
-      // nor skips anybody while nothing changes between two pages.
-      const byVisits = (
-        left: { profile: DemoCustomerProfile; visits30d: number; lastSeenAt: string | null },
-        right: { profile: DemoCustomerProfile; visits30d: number; lastSeenAt: string | null },
-      ) =>
-        right.visits30d - left.visits30d ||
-        (right.lastSeenAt ?? '').localeCompare(left.lastSeenAt ?? '') ||
-        left.profile.id.localeCompare(right.profile.id)
-      const ordered =
-        which === 'members'
-          ? profiles
-              .map((profile) => ({
-                profile,
-                spell: spellHere(profile, outletId),
-                ...figures(profile, outletId),
-              }))
-              .filter((entry) => entry.spell !== null)
-              .sort((left, right) =>
-                order === 'visits'
-                  ? byVisits(left, right)
-                  : right.spell!.grantedAt.localeCompare(left.spell!.grantedAt) ||
-                    left.profile.id.localeCompare(right.profile.id),
-              )
-              .map((entry) => entry.profile)
-          : profiles
-              .map((profile) => ({ profile, ...figures(profile, outletId) }))
-              .filter((entry) => entry.visits30d > 0)
-              .sort(byVisits)
-              .map((entry) => entry.profile)
-      const start = Math.max(0, Math.trunc(offset))
-      const end = start + DIRECTORY_PAGE_SIZE
-      return {
-        rows: ordered.slice(start, end).map((profile) => row(profile, outletId)),
-        next: end < ordered.length ? end : null,
-      }
-    },
-
-    async search(outletId, query) {
-      requireOutlet(outletId)
-      const parsed = parseCustomerQuery(query)
-      if (parsed.kind === 'too-short') return { matches: [], more: 0 }
-      const scored = reachableProfiles(outletId)
-        .map((profile) => ({
-          profile,
-          strength: customerMatchStrength(parsed, profile),
-          lastSeenAt: figures(profile, outletId).lastSeenAt,
-        }))
-        .filter((entry) => entry.strength !== null)
-      const exact = scored.filter((entry) => entry.strength === 0)
-      // Loose matches only fill room the exact ones leave [owner, 2026-09-24]:
-      // a name typed correctly should never be pushed down by a near-miss.
-      const matching = [
-        ...exact,
-        ...(exact.length < DIRECTORY_SEARCH_LIMIT
-          ? scored.filter((entry) => entry.strength === 1)
-          : []),
-      ]
-      // Within each kind, most recently seen first. Never seen sorts last.
-      matching.sort(
-        (left, right) =>
-          (left.strength ?? 0) - (right.strength ?? 0) ||
-          (right.lastSeenAt ?? '').localeCompare(left.lastSeenAt ?? ''),
-      )
-      return {
-        matches: matching
-          .slice(0, DIRECTORY_SEARCH_LIMIT)
-          .map((entry) => row(entry.profile, outletId)),
-        more: Math.max(0, matching.length - DIRECTORY_SEARCH_LIMIT),
-      }
-    },
-
     async card(outletId, customerId) {
       requireOutlet(outletId)
       return card(profileAt(outletId, customerId), outletId)

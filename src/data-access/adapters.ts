@@ -2932,51 +2932,6 @@ export interface CustomersAdapter {
 // ─────────────────────────────────────────────────────────────────────────────
 // The owner's customers: a separate boundary, and a separate adapter.
 
-/**
- * One customer as the owner's lists present them.
- *
- * `visits30d` is derived when the list is read — one non-void bill is one visit
- * — and is never a column on the customer (#32 removed exactly those). Spend is
- * deliberately absent from a list: a list of people ranked by money is a league
- * table, and money is read on the card, one person at a time.
- */
-export interface DirectoryCustomerRow {
-  id: string
-  phone: string
-  name: string | null
-  /** Gold **at the outlet the list was read for**. */
-  tier: CustomerTier | null
-  /** When that gold ends, as its grant stored it. Null when not gold here. */
-  memberUntil: string | null
-  visits30d: number
-}
-
-/**
- * The two lists the Customers surface opens on, as tabs [owner, 2026-09-24].
- *
- * - `regulars` — everybody seen in the last thirty days, most visits first,
- *   ties to the most recent visit. The first tab: it is where the owner finds
- *   who to make gold.
- * - `members` — everybody holding a membership now, newest grant first.
- *
- * Both are paged rather than bounded. Thirty or forty gold members is expected,
- * and a list drawn whole would push everything under it off a phone screen.
- */
-export type DirectoryList = 'regulars' | 'members'
-
-/**
- * How the gold list is ordered: newest grant first, or most visits in the last
- * thirty days first [owner, 2026-09-28] — the second is how one number sitting
- * on top suspiciously often gets noticed.
- */
-export type DirectoryMemberOrder = 'newest' | 'visits'
-
-/** One page of a list. `next` is where the following page starts, or null at the end. */
-export interface DirectoryCustomerPage {
-  rows: DirectoryCustomerRow[]
-  next: number | null
-}
-
 /** Rows per page of a list. */
 export const DIRECTORY_PAGE_SIZE = 20
 
@@ -3035,20 +2990,6 @@ export interface DirectoryCustomerCard {
 /** See `DirectoryCustomerCard.scope`. */
 export type DirectoryScope = 'business' | 'outlets'
 
-/** At most this many search results, and a count of the rest. */
-export const DIRECTORY_SEARCH_LIMIT = 20
-
-/**
- * What a search found (a-gold-member-is-a-label, owner, 2026-09-24).
- *
- * `more` is how many matched beyond the limit — a count, so the owner knows to
- * keep typing, and nothing else about them.
- */
-export interface DirectoryCustomerSearch {
-  matches: DirectoryCustomerRow[]
-  more: number
-}
-
 /**
  * The management customer path (a-gold-member-is-a-label): the owner's, and a
  * manager's over their own outlets.
@@ -3072,30 +3013,6 @@ export interface DirectoryCustomerSearch {
  * an Employee or a tablet is refused all of it.
  */
 export interface CustomerDirectoryAdapter {
-  /**
-   * One page of a list, from `offset`. The order is total — ties broken down to
-   * the customer id — so consecutive pages neither repeat nor skip anybody while
-   * nothing changes underneath them.
-   */
-  list(
-    outletId: string,
-    which: DirectoryList,
-    offset: number,
-    order?: DirectoryMemberOrder,
-  ): Promise<DirectoryCustomerPage>
-  /**
-   * Customers by **name or part of their number** — permissible here and
-   * nowhere else, because the owner already reads every bill at every outlet
-   * [owner, 2026-09-24]. The matching rules are `@/domain/customer-search`:
-   * digits anywhere in the number, a name fragment anywhere in the name, and —
-   * only while exact name matches leave room — the same letters in order with
-   * gaps. Exact matches first, each kind most recently seen first, at most
-   * `DIRECTORY_SEARCH_LIMIT`. Below the minimums it answers with nothing rather than
-   * with the whole directory.
-   *
-   * The till has no such path, and this one is never widened to reach it.
-   */
-  search(outletId: string, query: string): Promise<DirectoryCustomerSearch>
   card(outletId: string, customerId: string): Promise<DirectoryCustomerCard>
   /** Correct a saved name. Refuses an empty one: a name is corrected, never erased. */
   rename(outletId: string, customerId: string, name: string): Promise<DirectoryCustomerCard>

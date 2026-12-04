@@ -396,15 +396,27 @@ describe('the demo crowd', () => {
       'super_admin',
       createDemoData({ customerCrowd: true }),
     ).customerDirectory
-    for (const query of ['ghosh', '0104', 'mmta']) {
-      expect((await crowded.search(OUTLET_KALYANI_ID, query)).matches).toEqual(
-        (await plain.search(OUTLET_KALYANI_ID, query)).matches,
-      )
+    // Over the last thirty days, which the crowd's older bills stay out of.
+    const recent = {
+      range: { kind: 'last', days: 30 },
+      sort: 'last_visit',
+      descending: true,
+      lastVisit: { kind: 'within', days: 30 },
+      spentAtLeastPaise: null,
+      visits: { kind: 'any' },
+      points: 'any',
+      gold: 'any',
+      campaigns: { kind: 'any' },
+      search: '',
+    } as const
+    for (const search of ['ghosh', '0104', 'mmta']) {
+      // The same people in the same order (a sent time is stamped as the demo is built).
+      const ids = async (adapter: typeof plain) =>
+        (await adapter.browse(OUTLET_KALYANI_ID, { ...recent, search }, 0)).rows.map(
+          (row) => row.id,
+        )
+      expect(await ids(crowded)).toEqual(await ids(plain))
     }
-    // And the thirty-day list.
-    expect((await crowded.list(OUTLET_KALYANI_ID, 'regulars', 0)).rows).toEqual(
-      (await plain.list(OUTLET_KALYANI_ID, 'regulars', 0)).rows,
-    )
   })
 
   it('counts the crowd sent Weekend combo as sent a campaign', async () => {

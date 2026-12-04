@@ -340,8 +340,7 @@ select is(
                           'app_may_look_up_customer',
                           -- a-gold-member-is-a-label (#57): the management path
                           -- that replaced the owner's unpaged directory read.
-                          'customer_directory_card', 'customer_directory_list',
-                          'customer_directory_search', 'customer_rename',
+                          'customer_directory_card', 'customer_rename',
                           'customer_membership_grant', 'customer_membership_revoke')
         and not p.prosecdef),
     ''),
@@ -355,12 +354,12 @@ select is(
     where n.nspname = 'public'
       and p.proname in ('customer_lookup_by_phone', 'customer_create_or_get',
                         'normalize_indian_phone', 'app_may_look_up_customer',
-                        'customer_directory_card', 'customer_directory_list',
-                        'customer_directory_search')),
-  7::bigint,
+                        'customer_directory_card')),
+  5::bigint,
   -- The owner's unpaged `customer_directory()` was replaced by the paged,
-  -- scoped management reads in a-gold-member-is-a-label (#57).
-  'all seven customer identity functions exist'
+  -- scoped management reads in a-gold-member-is-a-label (#57); its list and
+  -- search went with the old Customers page (retire-customer-list-sorts-and-picks).
+  'all five customer identity functions exist'
 );
 
 -- ---------------------------------------------------------------------------

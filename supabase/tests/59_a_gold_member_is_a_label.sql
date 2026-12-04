@@ -360,9 +360,9 @@ select set_config('app.billing_command', '', true);
 
 select pg_temp.impersonate(p) from unnest(array[
   '10000000-0000-4000-a000-00000000000a'::uuid]) p;
-select throws_ok($q$ select * from public.customer_directory_list('00000000-0000-4000-a000-000000000001', 'regulars', 0) $q$,
+select throws_ok($q$ select * from public.customer_directory_browse('00000000-0000-4000-a000-000000000001', '{"range":{"kind":"all"},"sort":"last_visit","descending":true,"lastVisit":{"kind":"any"},"spentAtLeastPaise":null,"visits":{"kind":"any"},"points":"any","gold":"any","campaigns":{"kind":"any"},"search":""}'::jsonb, 0) $q$,
   '42501', null, 'a Biller cannot list customers');
-select throws_ok($q$ select * from public.customer_directory_search('00000000-0000-4000-a000-000000000001', 'test') $q$,
+select throws_ok($q$ select * from public.customer_directory_browse('00000000-0000-4000-a000-000000000001', '{"range":{"kind":"all"},"sort":"last_visit","descending":true,"lastVisit":{"kind":"any"},"spentAtLeastPaise":null,"visits":{"kind":"any"},"points":"any","gold":"any","campaigns":{"kind":"any"},"search":""}'::jsonb || '{"search":"test"}'::jsonb, 0) $q$,
   '42501', null, 'a Biller cannot search customers');
 select throws_ok($q$ select * from public.customer_directory_card('00000000-0000-4000-a000-000000000001', '80000000-0000-4000-a000-000000000001') $q$,
   '42501', null, 'a Biller cannot open a card');
@@ -372,13 +372,13 @@ select throws_ok($q$ select * from public.customer_rename('00000000-0000-4000-a0
   '42501', null, 'a Biller cannot rename a customer');
 
 select pg_temp.impersonate('10000000-0000-4000-a000-000000000006');
-select throws_ok($q$ select * from public.customer_directory_list('00000000-0000-4000-a000-000000000001', 'members', 0) $q$,
+select throws_ok($q$ select * from public.customer_directory_browse('00000000-0000-4000-a000-000000000001', '{"range":{"kind":"all"},"sort":"last_visit","descending":true,"lastVisit":{"kind":"any"},"spentAtLeastPaise":null,"visits":{"kind":"any"},"points":"any","gold":"any","campaigns":{"kind":"any"},"search":""}'::jsonb || '{"gold":"gold"}'::jsonb, 0) $q$,
   '42501', null, 'an Employee cannot list customers');
 select throws_ok($q$ select * from public.customer_membership_revoke('00000000-0000-4000-a000-000000000001', '80000000-0000-4000-a000-000000000001') $q$,
   '42501', null, 'an Employee cannot revoke gold');
 
 select pg_temp.impersonate('10000000-0000-4000-a000-000000000004');
-select throws_ok($q$ select * from public.customer_directory_search('00000000-0000-4000-a000-000000000001', '9000') $q$,
+select throws_ok($q$ select * from public.customer_directory_browse('00000000-0000-4000-a000-000000000001', '{"range":{"kind":"all"},"sort":"last_visit","descending":true,"lastVisit":{"kind":"any"},"spentAtLeastPaise":null,"visits":{"kind":"any"},"points":"any","gold":"any","campaigns":{"kind":"any"},"search":""}'::jsonb || '{"search":"9000"}'::jsonb, 0) $q$,
   '42501', null, 'a counter device cannot search customers');
 select throws_ok($q$ select * from public.customer_directory_card('00000000-0000-4000-a000-000000000001', '80000000-0000-4000-a000-000000000001') $q$,
   '42501', null, 'a counter device cannot open a card');
@@ -487,11 +487,11 @@ select is(
 select throws_ok($q$ select * from public.customer_directory_card('00000000-0000-4000-a000-000000000001', current_setting('test.kalyani_only')::uuid) $q$,
   '42501', null, 'nor ask as if they managed Kalyani');
 select is(
-  (select count(*) from public.customer_directory_search('00000000-0000-4000-a000-000000000002', 'Kalyani Regular')),
+  (select count(*) from public.customer_directory_browse('00000000-0000-4000-a000-000000000002', '{"range":{"kind":"all"},"sort":"last_visit","descending":true,"lastVisit":{"kind":"any"},"spentAtLeastPaise":null,"visits":{"kind":"any"},"points":"any","gold":"any","campaigns":{"kind":"any"},"search":""}'::jsonb || '{"search":"Kalyani Regular"}'::jsonb, 0)),
   0::bigint,
   'nor find them by name');
 select is(
-  (select count(*) from public.customer_directory_list('00000000-0000-4000-a000-000000000002', 'members', 0) l
+  (select count(*) from public.customer_directory_browse('00000000-0000-4000-a000-000000000002', '{"range":{"kind":"all"},"sort":"last_visit","descending":true,"lastVisit":{"kind":"any"},"spentAtLeastPaise":null,"visits":{"kind":"any"},"points":"any","gold":"any","campaigns":{"kind":"any"},"search":""}'::jsonb || '{"gold":"gold"}'::jsonb, 0) l
     where l.id = current_setting('test.kalyani_only')::uuid),
   0::bigint,
   'nor see them among the gold members');
@@ -569,33 +569,35 @@ select is(
 
 -- ---------------------------------------------------------------------------
 -- 8. Search: a name, part of a number, and nothing a caller types is a pattern.
+--    Read through the Customers list (customer_directory_browse), whose search
+--    keeps the directory's rules; under three characters it narrows nothing.
 
 select pg_temp.impersonate('10000000-0000-4000-a000-000000000001');
 
 select is(
-  (select id from public.customer_directory_search('00000000-0000-4000-a000-000000000001', 'synthetic')),
+  (select id from public.customer_directory_browse('00000000-0000-4000-a000-000000000001', '{"range":{"kind":"all"},"sort":"last_visit","descending":true,"lastVisit":{"kind":"any"},"spentAtLeastPaise":null,"visits":{"kind":"any"},"points":"any","gold":"any","campaigns":{"kind":"any"},"search":""}'::jsonb || '{"search":"synthetic"}'::jsonb, 0)),
   '80000000-0000-4000-a000-000000000001'::uuid,
   'a name is found by any part of it, in any case');
 select is(
-  (select id from public.customer_directory_search('00000000-0000-4000-a000-000000000001', '90000 00001')),
+  (select id from public.customer_directory_browse('00000000-0000-4000-a000-000000000001', '{"range":{"kind":"all"},"sort":"last_visit","descending":true,"lastVisit":{"kind":"any"},"spentAtLeastPaise":null,"visits":{"kind":"any"},"points":"any","gold":"any","campaigns":{"kind":"any"},"search":""}'::jsonb || '{"search":"90000 00001"}'::jsonb, 0)),
   '80000000-0000-4000-a000-000000000001'::uuid,
   'a number is found however it is spaced');
 select is(
-  (select count(*) from public.customer_directory_search('00000000-0000-4000-a000-000000000001', 'te')),
-  0::bigint,
-  'fewer than three characters answer nothing rather than everybody');
+  (select count(*) from public.customer_directory_browse('00000000-0000-4000-a000-000000000001', '{"range":{"kind":"all"},"sort":"last_visit","descending":true,"lastVisit":{"kind":"any"},"spentAtLeastPaise":null,"visits":{"kind":"any"},"points":"any","gold":"any","campaigns":{"kind":"any"},"search":""}'::jsonb || '{"search":"te"}'::jsonb, 0)),
+  (select count(*) from public.customer_directory_browse('00000000-0000-4000-a000-000000000001', '{"range":{"kind":"all"},"sort":"last_visit","descending":true,"lastVisit":{"kind":"any"},"spentAtLeastPaise":null,"visits":{"kind":"any"},"points":"any","gold":"any","campaigns":{"kind":"any"},"search":""}'::jsonb, 0)),
+  'fewer than three characters narrow nothing');
 select is(
-  (select count(*) from public.customer_directory_search('00000000-0000-4000-a000-000000000001', '%%%')),
+  (select count(*) from public.customer_directory_browse('00000000-0000-4000-a000-000000000001', '{"range":{"kind":"all"},"sort":"last_visit","descending":true,"lastVisit":{"kind":"any"},"spentAtLeastPaise":null,"visits":{"kind":"any"},"points":"any","gold":"any","campaigns":{"kind":"any"},"search":""}'::jsonb || '{"search":"%%%"}'::jsonb, 0)),
   0::bigint,
   'a percent sign is a percent sign, not a wildcard');
 select is(
-  (select id from public.customer_directory_search('00000000-0000-4000-a000-000000000001', 'tcsm')),
+  (select id from public.customer_directory_browse('00000000-0000-4000-a000-000000000001', '{"range":{"kind":"all"},"sort":"last_visit","descending":true,"lastVisit":{"kind":"any"},"spentAtLeastPaise":null,"visits":{"kind":"any"},"points":"any","gold":"any","campaigns":{"kind":"any"},"search":""}'::jsonb || '{"search":"tcsm"}'::jsonb, 0)),
   '80000000-0000-4000-a000-000000000001'::uuid,
   'the same letters in order with gaps are found when nothing matches exactly');
 reset role;
 
 -- ---------------------------------------------------------------------------
--- 9. The lists page twenty at a time, nobody twice and nobody missed.
+-- 9. The list pages twenty at a time, nobody twice and nobody missed.
 
 insert into public.customers (id, phone, name)
 select ('80000000-0000-4000-a000-' || lpad((700 + n)::text, 12, '0'))::uuid,
@@ -616,14 +618,14 @@ select set_config('test.members',
 
 select pg_temp.impersonate('10000000-0000-4000-a000-000000000001');
 select is(
-  (select count(*) from public.customer_directory_list('00000000-0000-4000-a000-000000000001', 'members', 0)),
+  (select count(*) from public.customer_directory_browse('00000000-0000-4000-a000-000000000001', '{"range":{"kind":"all"},"sort":"last_visit","descending":true,"lastVisit":{"kind":"any"},"spentAtLeastPaise":null,"visits":{"kind":"any"},"points":"any","gold":"any","campaigns":{"kind":"any"},"search":""}'::jsonb || '{"gold":"gold"}'::jsonb, 0)),
   21::bigint,
   'a full page comes back with one more row, which says there is a next page');
 select is(
   (select count(distinct paged.id) from (
-     select l.id from public.customer_directory_list('00000000-0000-4000-a000-000000000001', 'members', 0) l
+     select l.id from public.customer_directory_browse('00000000-0000-4000-a000-000000000001', '{"range":{"kind":"all"},"sort":"last_visit","descending":true,"lastVisit":{"kind":"any"},"spentAtLeastPaise":null,"visits":{"kind":"any"},"points":"any","gold":"any","campaigns":{"kind":"any"},"search":""}'::jsonb || '{"gold":"gold"}'::jsonb, 0) l
      union all
-     select l.id from public.customer_directory_list('00000000-0000-4000-a000-000000000001', 'members', 20) l
+     select l.id from public.customer_directory_browse('00000000-0000-4000-a000-000000000001', '{"range":{"kind":"all"},"sort":"last_visit","descending":true,"lastVisit":{"kind":"any"},"spentAtLeastPaise":null,"visits":{"kind":"any"},"points":"any","gold":"any","campaigns":{"kind":"any"},"search":""}'::jsonb || '{"gold":"gold"}'::jsonb, 20) l
    ) paged),
   current_setting('test.members')::bigint,
   'two pages reach every member exactly once');

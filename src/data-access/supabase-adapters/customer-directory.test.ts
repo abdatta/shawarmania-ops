@@ -1,14 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { DIRECTORY_PAGE_SIZE } from '../adapters'
 import type { Database } from '../database.types'
 import { createSupabaseCustomerDirectoryAdapter } from './customer-directory'
 
 /**
  * The real management adapter against a stubbed client. What is tested is the
- * seam: how a page and its "is there more" are read, that a too-short search
- * never becomes a request, and that each refusal reads as something the card
+ * seam: how a card is read, and that each refusal reads as something the card
  * can say. The scope those refusals defend is proved where it lives — pgTAP
  * (59_a_gold_member_is_a_label) and the REST probes.
  */
@@ -19,16 +17,6 @@ function adapterWith(rpc: ReturnType<typeof vi.fn>) {
 const ok = (rows: unknown) => vi.fn().mockResolvedValue({ data: rows, error: null })
 const fails = (code: string) =>
   vi.fn().mockResolvedValue({ data: null, error: { code, message: 'refused' } })
-
-const row = (n: number, extra: Record<string, unknown> = {}) => ({
-  id: `c-${n}`,
-  phone: `+91900000${String(n).padStart(4, '0')}`,
-  name: `Customer ${n}`,
-  is_member: false,
-  member_until: null,
-  visits_30d: 1,
-  ...extra,
-})
 
 const CARD = {
   id: 'c-1',
@@ -46,74 +34,6 @@ const CARD = {
   scope: 'outlets',
   editable: false,
 }
-
-describe('a list, a page at a time', () => {
-  it('reads one row past a page as "there is a next page", and shows only the page', async () => {
-    const rpc = ok(Array.from({ length: DIRECTORY_PAGE_SIZE + 1 }, (_, n) => row(n)))
-    const page = await adapterWith(rpc).list('o-1', 'members', 40)
-
-    expect(rpc).toHaveBeenCalledWith('customer_directory_list', {
-      p_outlet: 'o-1',
-      p_list: 'members',
-      p_offset: 40,
-      p_order: 'newest',
-    })
-    expect(page.rows).toHaveLength(DIRECTORY_PAGE_SIZE)
-    expect(page.next).toBe(40 + DIRECTORY_PAGE_SIZE)
-  })
-
-  it('ends when a page comes back short', async () => {
-    const page = await adapterWith(ok([row(1), row(2)])).list('o-1', 'regulars', 0)
-    expect(page.next).toBeNull()
-    expect(page.rows.map((entry) => entry.id)).toEqual(['c-1', 'c-2'])
-  })
-
-  it('reads gold-or-not as the tier, with the end its grant stored', async () => {
-    const page = await adapterWith(
-      ok([row(1, { is_member: true, member_until: '2027-03-28T10:00:00.000Z' })]),
-    ).list('o-1', 'members', 0)
-    expect(page.rows[0]).toMatchObject({
-      tier: 'gold',
-      memberUntil: '2027-03-28T10:00:00.000Z',
-      visits30d: 1,
-    })
-  })
-
-  it('asks for the gold list in recent-visits order when told to', async () => {
-    const rpc = ok([])
-    await adapterWith(rpc).list('o-1', 'members', 0, 'visits')
-    expect(rpc).toHaveBeenCalledWith('customer_directory_list', {
-      p_outlet: 'o-1',
-      p_list: 'members',
-      p_offset: 0,
-      p_order: 'visits',
-    })
-  })
-})
-
-describe('searching', () => {
-  it.each(['', 'ri', '90', '+91 9'])('asks nothing for %j', async (query) => {
-    const rpc = ok([])
-    await expect(adapterWith(rpc).search('o-1', query)).resolves.toEqual({ matches: [], more: 0 })
-    expect(rpc).not.toHaveBeenCalled()
-  })
-
-  it('counts the matches it is not showing, from the total each row carries', async () => {
-    const rows = Array.from({ length: 20 }, (_, n) => row(n, { matched: 27 }))
-    const result = await adapterWith(ok(rows)).search('o-1', 'rahul')
-    expect(result.matches).toHaveLength(20)
-    expect(result.more).toBe(7)
-  })
-
-  it('sends what was typed; the database parses it the same way the screen does', async () => {
-    const rpc = ok([])
-    await adapterWith(rpc).search('o-1', 'ghosh')
-    expect(rpc).toHaveBeenCalledWith('customer_directory_search', {
-      p_outlet: 'o-1',
-      p_query: 'ghosh',
-    })
-  })
-})
 
 describe('a card', () => {
   it('reads every fact, including whether this reader may change it', async () => {

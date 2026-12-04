@@ -798,13 +798,6 @@ select is(
             pg_temp.customer('9000000671'))),
   pg_temp.balance('9000000671'),
   'and the balance here');
-select ok(
-  (select count(*) from public.customer_directory_list(
-     '00000000-0000-4000-a000-000000000001', 'members', 0, 'visits')) >= 1,
-  'the gold list reads in recent-visits order');
-select throws_ok($q$
-  select * from public.customer_directory_list('00000000-0000-4000-a000-000000000001', 'members', 0, 'money')
-$q$, '22023', null, 'and in no order nobody offered');
 select is(
   (select count(*) from public.customer_memberships
     where outlet_id = '00000000-0000-4000-a000-000000000002'),

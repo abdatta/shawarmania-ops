@@ -6713,22 +6713,6 @@ export type Database = {
           visits_30d: number
         }[]
       }
-      customer_directory_list: {
-        Args: {
-          p_list: string
-          p_offset?: number
-          p_order?: string
-          p_outlet: string
-        }
-        Returns: {
-          id: string
-          is_member: boolean
-          member_until: string
-          name: string
-          phone: string
-          visits_30d: number
-        }[]
-      }
       customer_directory_may_edit: {
         Args: { p_customer: string; p_outlets: string[] }
         Returns: boolean
@@ -6767,18 +6751,6 @@ export type Database = {
       customer_directory_require_reach: {
         Args: { p_customer: string; p_outlet: string }
         Returns: undefined
-      }
-      customer_directory_search: {
-        Args: { p_outlet: string; p_query: string }
-        Returns: {
-          id: string
-          is_member: boolean
-          matched: number
-          member_until: string
-          name: string
-          phone: string
-          visits_30d: number
-        }[]
       }
       customer_directory_spell: {
         Args: { p_customer: string; p_outlet: string }

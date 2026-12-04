@@ -37,16 +37,25 @@ its own, and no migration in the code half. Owner and manager console only.
 
 ## 2. Wait for every phone
 
-- [ ] 2.1 The readiness check (`retire-gate` §2). Customers is on no tablet, so
+- [x] 2.1 The readiness check (`retire-gate` §2). Customers is on no tablet, so
   the registered devices only need the retirement build; the owner's and
   managers' phones reload the app before the contract Promote.
+  _(4 December, 21:24 IST: Cafe Laptop, Conti Kitchen and Shawarma Kitchen all
+  report `eb822665`; Kalyani Cafe traded 1 to 4 December since Deploy
+  46592533662. The phones' reload is the owner's.)_
 
 ## 3. The contract migration
 
-- [ ] 3.1 A migration headed `-- release: contract customer-list-sorts-and-picks`.
+- [x] 3.1 A migration headed `-- release: contract customer-list-sorts-and-picks`.
   Re-run the reader query in production and on a fresh reset first; on 30
   November production had none, so the row's retirement, plus any database
   function only the old page read (its directory list and search reads), once
   confirmed unused by the list.
+  _(`20261204000000_contract_customer_list_sorts_and_picks.sql`: no reader of
+  the key on 4 December; drops `customer_directory_list` and
+  `customer_directory_search`, which no function and no screen calls. Their
+  helpers stay for `customer_directory_card`. The adapter's `list` and `search`
+  go with them, demo included; the pgTAP and REST checks that used them now
+  read `customer_directory_browse`.)_
 - [ ] 3.2 Every database gate on a fresh reset; release it through the normal
   path.
