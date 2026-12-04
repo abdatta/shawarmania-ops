@@ -488,7 +488,7 @@ An authorised manager SHALL configure one title and ordered selection of distinc
 
 ### Requirement: A manager gives a dish a photo from the dish's own editor
 
-While the `dish-photos` gate is on, an authorised manager SHALL add, change and
+An authorised manager SHALL add, change and
 remove a dish's photo in that dish's editor, entirely through the application.
 
 The manager SHALL choose the framing, once by default. A cropper SHALL ask
@@ -526,9 +526,6 @@ A dish's photo SHALL be stored apart from the dish row itself, so that adding,
 changing or removing a photo does not change the menu the counter reads or
 cause any counter to re-read it.
 
-With the gate off, the editor and the item rows SHALL be as they were before
-this change, and the database SHALL refuse to set or clear a photo.
-
 #### Scenario: A manager adds a photo with one framing
 - **WHEN** a manager picks a portrait camera photo for a dish, frames it once in the Tall shape the cropper picked, taps Done and saves
 - **THEN** the dish's large photo is exactly that framing, upright, its thumbnail is the largest centred square inside it, its row shows the thumbnail, and the customer menu shows it within the cache minute
@@ -556,10 +553,6 @@ this change, and the database SHALL refuse to set or clear a photo.
 #### Scenario: A biller
 - **WHEN** a biller's session calls the function that sets a dish's photo, or writes to the photo bucket
 - **THEN** it is refused
-
-#### Scenario: The gate is off
-- **WHEN** `dish-photos` is off
-- **THEN** the dish editor has no Photo field, the item rows show no thumbnails, and a hand-crafted call to set or clear a photo is refused
 
 ### Requirement: A dish's photo belongs to its outlet, in the database and in storage
 

@@ -50,5 +50,9 @@ its own, and no migration in the code half. Counter runtime.
   November production had none, so it is likely the row's retirement alone.
   _(`20261203000000_contract_customer_names_capitalised.sql`; none on 3
   December either, so it retires the row alone.)_
-- [ ] 3.2 Every database gate on a fresh reset; release it through the normal
+- [x] 3.2 Every database gate on a fresh reset; release it through the normal
   path.
+  _(pgTAP and the REST probes green on a fresh reset; Staging green; promoted
+  5 December, 03:27 IST, Promote run 47433264446, Deploy run 47433364048,
+  `main` at `70ea62ff`. Production read back: the row retired, nothing reads
+  the key.)_

@@ -56,5 +56,9 @@ its own, and no migration in the code half.
 - [x] 3.2 A `## MODIFIED Requirements` delta for `menu-management` and
   `public-menu` drops the gate sentences and the gate-off scenarios; DATA_MODEL
   and SECURITY_AND_PRIVACY stop naming the gate.
-- [ ] 3.3 Every database gate on a fresh reset; release it through the normal
+- [x] 3.3 Every database gate on a fresh reset; release it through the normal
   path.
+  _(pgTAP and the REST probes green on a fresh reset; Staging green; promoted
+  5 December, 03:27 IST, Promote run 47433264446, Deploy run 47433364048,
+  `main` at `70ea62ff`. Production read back: the row retired, nothing reads
+  the key.)_

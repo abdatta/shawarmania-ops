@@ -66,8 +66,8 @@ SHALL use the same existing section shape and each active item SHALL carry its
 name, description, price in integer paise, veg flag, whether it is available,
 and (from `public_menu_v2`) its photo — and nothing else:
 no ids, no other outlet fields, no discounts. An item's photo SHALL be its
-content key, image format and large-photo shape (4:3, 1:1 or 4:5) while the
-`dish-photos` gate is on and the item has a photo, and null otherwise; the kept
+content key, image format and large-photo shape (4:3, 1:1 or 4:5) when the
+item has a photo, and null otherwise; the kept
 original and the crops SHALL NOT be sent. A removed item SHALL be absent; an
 unavailable item SHALL be present and flagged, because the customer should see
 what is off today rather than wonder where it went. Beside the sections it SHALL
@@ -158,14 +158,13 @@ one. The page SHALL address a photo as `/menu/<slug>/photo/<key>.<format>`
 (and `<key>-sm.<format>` for the thumbnail), revealing no id. The brand site's
 Worker SHALL fetch a photo from storage only on an edge-cache miss, only after
 `public_menu_photo(slug, key)` confirms it is the current photo of an active
-dish at that trading outlet while `dish-photos` is on, and SHALL then let
+dish at that trading outlet, and SHALL then let
 Cloudflare cache it for a year as immutable. A browser SHALL never fetch a photo
 from Supabase.
 
 `public_menu_photo` SHALL be executable by the service role only, and SHALL
 answer null alike for a key that does not exist, was replaced, belongs to
-another outlet, belongs to a removed dish, names a kept original, or is asked
-for while the gate is off. A dish's kept original SHALL never be served to a
+another outlet, belongs to a removed dish, or names a kept original. A dish's kept original SHALL never be served to a
 customer.
 
 #### Scenario: A customer opens a menu with photos
@@ -179,10 +178,6 @@ customer.
 #### Scenario: Another outlet's key
 - **WHEN** a request asks one outlet's address for a photo key that belongs to another outlet
 - **THEN** `public_menu_photo` answers null and the Worker answers 404
-
-#### Scenario: The gate is turned off
-- **WHEN** `dish-photos` is turned off
-- **THEN** within the cache minute the menu shows no photos and is the page it was before this change, and every uncached photo request is 404
 
 ### Requirement: A photographed dish reads photo first, price in its place
 

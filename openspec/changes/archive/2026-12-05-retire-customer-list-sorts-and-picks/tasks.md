@@ -57,5 +57,9 @@ its own, and no migration in the code half. Owner and manager console only.
   helpers stay for `customer_directory_card`. The adapter's `list` and `search`
   go with them, demo included; the pgTAP and REST checks that used them now
   read `customer_directory_browse`.)_
-- [ ] 3.2 Every database gate on a fresh reset; release it through the normal
+- [x] 3.2 Every database gate on a fresh reset; release it through the normal
   path.
+  _(pgTAP and the REST probes green on a fresh reset; Staging green; promoted
+  5 December, 03:27 IST, Promote run 47433264446, Deploy run 47433364048,
+  `main` at `70ea62ff`. Production read back: the row retired, nothing reads
+  the key.)_
