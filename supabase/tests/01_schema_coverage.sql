@@ -62,7 +62,10 @@ classified as (
       -- and `app_may_manage_person` — rather than by a column on the row.
       -- Listed by name for the same reason 'tenant-less' is: the next table
       -- with no outlet_id has to be argued for here, not slip through.
-      when tbl in ('profiles', 'account_invites', 'account_emails')
+      -- `account_breaks` (by-staff-follows-the-month) is a person's history of
+      -- deactivations a reactivation ended, read exactly as their profile is;
+      -- its teeth are in `99_by_staff_follows_the_month.sql`.
+      when tbl in ('profiles', 'account_invites', 'account_emails', 'account_breaks')
         then 'person-scoped'
       when tbl = 'outlets' then 'tenancy-root'
       -- Global: ONE row for the whole business, on purpose. The single

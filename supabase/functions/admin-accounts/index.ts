@@ -73,13 +73,21 @@ async function liveOwnerAssignmentIds(
  * Write the account's sign-in state and the moment it was switched off
  * (design D2): stamped going from active to inactive, cleared going back, left
  * alone when nothing changes, in one statement by the database's clock.
+ *
+ * `_v2` also keeps the break a reactivation ends (by-staff-follows-the-month,
+ * design D6), whatever the `staff-months` gate says: the history is a record
+ * of what happened, and the off path never reads it. Version skew: this
+ * function deploys with the migration that adds `_v2`, and a build published
+ * before it calls this same endpoint with the same request, so nothing it
+ * sends changes. `account_set_active` stays for the function version already
+ * deployed until this one replaces it.
  */
 async function writeActive(
   service: SupabaseClient,
   target: TargetAccount,
   isActive: boolean,
 ): Promise<boolean> {
-  const { error } = await service.rpc('account_set_active', {
+  const { error } = await service.rpc('account_set_active_v2', {
     p_profile_id: target.id,
     p_is_active: isActive,
   })

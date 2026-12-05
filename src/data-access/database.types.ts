@@ -34,6 +34,38 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_breaks: {
+        Row: {
+          created_at: string
+          deactivated_at: string
+          id: string
+          person_id: string
+          reactivated_at: string
+        }
+        Insert: {
+          created_at?: string
+          deactivated_at: string
+          id?: string
+          person_id: string
+          reactivated_at: string
+        }
+        Update: {
+          created_at?: string
+          deactivated_at?: string
+          id?: string
+          person_id?: string
+          reactivated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_breaks_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       account_emails: {
         Row: {
           created_at: string
@@ -5653,6 +5685,10 @@ export type Database = {
         }[]
       }
       account_set_active: {
+        Args: { p_is_active: boolean; p_profile_id: string }
+        Returns: undefined
+      }
+      account_set_active_v2: {
         Args: { p_is_active: boolean; p_profile_id: string }
         Returns: undefined
       }
