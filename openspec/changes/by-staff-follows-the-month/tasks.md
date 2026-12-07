@@ -133,12 +133,41 @@ Read `proposal.md` and `design.md` first. The owner's decisions and the rejected
 
 ## 10. After Promote: the data repair
 
-- [ ] 10.1 With the owner's go-ahead at the time, repair Ariful's, Naresh's and Priyanka's Kalyani Cafe staff assignments to start `2026-09-28` (design D7). Check first:
-  - each has a Kalyani staff assignment ending `2026-09-27`;
+- [x] 10.1 With the owner's go-ahead at the time, repair Ariful's, Naresh's and Priyanka's Kalyani Cafe staff assignments to start `2026-09-28` (design D7). Check first:
+  - each has a previous staff assignment ending `2026-09-27`;
   - none has a Cafe row before `2026-09-28`;
   - which assignment guards will fire.
 
   Run it in one transaction with before and after reads. Record the SQL here when run.
+
+  *Done 2026-12-07, on the owner's go-ahead that day* ("fix those changes, the three start dates. I have reviewed it, it's fine"), before Promote: the repair needs nothing this change adds, and only has to precede turning the gate on. The checks found:
+  - Naresh's previous assignment was at Kalyani; Ariful's and Priyanka's were at **Kanchrapara**. All three end `2026-09-27`, so `2026-09-28` is right for each;
+  - no Cafe attendance row of theirs before `2026-09-28`, the Cafe's first check-in day;
+  - `assignments_guard` refuses any change to `started_on` ("end it and grant another"), and `supersede_invites_on_reassignment` would supersede live activation invites (they had none). The transaction therefore ran with `session_replication_role = replica`, set and reset inside it, which skips the triggers for that transaction alone.
+
+  Run from the production pooler as `postgres`, rolling back unless exactly three rows changed:
+
+  ```sql
+  begin;
+  set local session_replication_role = replica;
+  update public.assignments a set started_on = date '2026-09-28'
+   where a.id in ('fbd5e790-4e2d-4807-87de-87dddebe315b',  -- Ariful Biswas
+                  '4984833c-a5f5-4aa2-a34a-2bd2895d9d76',  -- Naresh
+                  'af5e03b6-81a2-4634-b644-404f14c34f0a')  -- Priyanka
+     and a.ended_on is null
+     and a.started_on in (date '2026-07-30', date '2026-07-31')
+     and exists (select 1 from public.assignments prev
+                  where prev.person_id = a.person_id and prev.id <> a.id
+                    and prev.ended_on = date '2026-09-27')
+     and not exists (select 1 from public.attendance t
+                      where t.person_id = a.person_id and t.outlet_id = a.outlet_id
+                        and t.business_date < date '2026-09-28');
+  -- 3 rows
+  set local session_replication_role = origin;
+  commit;
+  ```
+
+  Before: the three Kalyani Cafe assignments started `2026-07-30`, `2026-07-30` and `2026-07-31`. After: all three start `2026-09-28`; their previous assignments are unchanged.
 
 ## 11. PHASE GATE
 

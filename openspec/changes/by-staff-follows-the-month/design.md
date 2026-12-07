@@ -122,12 +122,12 @@ The cost is that a reader combines two sources. D1 already does that.
 
 ## D7. Repair the Cafe start dates, once, outside migrations
 
-Ariful's, Naresh's and Priyanka's Kalyani Cafe staff assignments start on 30 and 31 July, two months before the Cafe's first check-in (28 Sep). Their Kalyani assignments end on 27 Sep. Left alone:
+Ariful's, Naresh's and Priyanka's Kalyani Cafe staff assignments start on 30 and 31 July, two months before the Cafe's first check-in (28 Sep). Their previous assignments (Naresh's at Kalyani, Ariful's and Priyanka's at Kanchrapara) end on 27 Sep. Left alone:
 - the Cafe's July to September would offer all three;
 - the Cafe's days that carry no Kalyani row would read absent at the Cafe.
 
 **The repair** sets each of those three `started_on` to `2026-09-28`, the day after their Kalyani assignment ended. Before running it:
-- check each has a Kalyani staff assignment ending `2026-09-27`;
+- check each has a previous staff assignment ending `2026-09-27`;
 - check no Cafe attendance row of theirs is dated before `2026-09-28`;
 - read every assignment guard that the update would fire.
 
