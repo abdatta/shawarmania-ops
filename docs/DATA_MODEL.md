@@ -106,8 +106,10 @@ keeps asking.
 
 `deactivated_at` *(#82)* is when the account was last deactivated, by the
 database clock, null while it is active. The account function writes it with
-`is_active` through `account_set_active(profile, is_active)` (stamped going
-inactive, cleared going active) and `account_stamp_deactivated(profile)` for the
+`is_active` through `account_set_active_v2(profile, is_active)` (stamped going
+inactive, cleared going active; before clearing it, v2 keeps the break it ends
+in `account_breaks`; `account_set_active` is the same without the history and is
+kept for version skew) and `account_stamp_deactivated(profile)` for the
 original Mark as left; nothing else writes it. Attendance compares it
 with each day's arrival deadline; its Kolkata date is the day Team shows. An
 inactive account with none was switched off before it was recorded.
@@ -202,6 +204,22 @@ identifier list. It decides nothing about who may see which row; the
 `admin-accounts` function filters every row by the caller's authority. The
 fingerprint column is `account_state_fingerprint` itself, so the list and an
 edit's stale-state check share one definition.
+
+**`account_breaks`** *(by-staff-follows-the-month)* — one row per deactivation
+that a reactivation ended. `id`, `person_id` → `profiles`, `deactivated_at`,
+`reactivated_at`, `created_at`, with `reactivated_at >= deactivated_at`.
+
+Only closed breaks: the current deactivation stays in `profiles.deactivated_at`,
+so nothing but Reactivate writes here, through `account_set_active_v2`, whatever
+the `staff-months` gate says. Deactivate, both Remove paths and
+`account_stamp_deactivated` are untouched, and nothing was backfilled. It is
+person-scoped: one `select` policy for `authenticated` with `profiles_select`'s
+own predicate on `person_id`, so the person, the owner and whoever may see the
+person read it, and nobody else; no client writes it. Its key onto profiles
+does not cascade, because a break is history. Attendance treats a day whose
+arrival deadline falls inside one as not the person's. The roster reads it
+embedded in its one profiles select; My attendance reads the reader's own with
+one select.
 
 **`account_emails`** — zero or one private associated email per account.
 `profile_id`, `email`, `created_at`, `updated_at`.

@@ -1739,9 +1739,10 @@ account function on purpose; the database's own guards still hold.
 - **Remove**: `update public.assignments set ended_on = (now() at time zone 'Asia/Kolkata')::date
   where person_id = '<id>' and role = 'super_admin' and ended_on is null;` The
   final-owner trigger refuses removing the last one.
-- **Switch an owner off**: `select public.account_set_active('<id>', false);`
-  and back with `select public.account_set_active('<id>', true);`, which stamp and
-  clear `deactivated_at` by the database clock.
+- **Switch an owner off**: `select public.account_set_active_v2('<id>', false);`
+  and back with `select public.account_set_active_v2('<id>', true);`, which stamp and
+  clear `deactivated_at` by the database clock and, switching back on, keep the
+  break in `account_breaks` as the app's Reactivate does.
 
 ## Backups
 
