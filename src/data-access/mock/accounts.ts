@@ -1,4 +1,5 @@
 import type {
+  AccountBreak,
   AccountHandover,
   AccountInvitePurpose,
   AccountsAdapter,
@@ -28,6 +29,7 @@ import {
   RESET_PENDING_ACCOUNT_ID,
 } from './fixtures/accounts'
 import { OUTLET_KALYANI_ID, outletFixtures } from './fixtures/outlets'
+import { staffMonthsWalkthrough } from './fixtures/staff-months'
 
 /**
  * The mock accounts adapter. Fixtures in, promises out, no I/O anywhere: the
@@ -112,10 +114,30 @@ function lifecycleFor(account: Pick<AccountSummary, 'isActive' | 'hasSignedIn' |
   return deriveAccountLifecycle(account)
 }
 
-/** The demo's people list, shared by every surface that shows a person. */
-export function createDemoAccounts(): AccountSummary[] {
-  return accountFixtures.map((profile) => {
-    const assignments = structuredClone(assignmentFixtures[profile.id] ?? [])
+/** The demo's business today: Kalyani's, as the attendance mock reckons it. */
+function demoToday(): string {
+  const cutover =
+    outletFixtures.find((outlet) => outlet.id === OUTLET_KALYANI_ID)?.business_day_cutover ??
+    '04:00:00'
+  return resolveBusinessDate(new Date(), cutover)
+}
+
+/**
+ * The demo's people list, shared by every surface that shows a person.
+ *
+ * With `staffMonthsWalkthrough`, the walkthrough's people join it, and the
+ * persona's own short break with them (by-staff-follows-the-month, design D8).
+ * Only the demo root asks, so a test's people are the fixtures alone.
+ */
+export function createDemoAccounts(
+  options: { staffMonthsWalkthrough?: boolean } = {},
+): AccountSummary[] {
+  const walkthrough = options.staffMonthsWalkthrough ? staffMonthsWalkthrough(demoToday()) : null
+  const profiles = [...accountFixtures, ...(walkthrough?.profiles ?? [])]
+  return profiles.map((profile) => {
+    const assignments = structuredClone(
+      assignmentFixtures[profile.id] ?? walkthrough?.assignments[profile.id] ?? [],
+    )
     const isOwner = liveAssignments(assignments).some(
       (assignment) => assignment.role === 'super_admin',
     )
@@ -135,7 +157,11 @@ export function createDemoAccounts(): AccountSummary[] {
       phone: profile.phone,
       isActive: profile.is_active,
       deactivatedAt:
-        switchedOff === undefined ? profile.deactivated_at : seededDeactivation(switchedOff),
+        walkthrough?.deactivatedAt[profile.id] ??
+        (switchedOff === undefined ? profile.deactivated_at : seededDeactivation(switchedOff)),
+      ...(walkthrough?.breaks[profile.id]?.length
+        ? { breaks: structuredClone(walkthrough.breaks[profile.id]) }
+        : {}),
       hasSignedIn,
       roleTitle: profile.role_title,
       assignments,
@@ -158,8 +184,19 @@ export function createMockAccountsAdapter(
     throw OWNER_ACCESS_IN_DATABASE
   }
 
-  /** Sign-in state and its day, as the account function writes them (design D2). */
+  /**
+   * Sign-in state and its day, as the account function writes them (design D2).
+   * A reactivation keeps the break it closes, as `account_set_active_v2` will
+   * (by-staff-follows-the-month, design D6), whatever any gate says.
+   */
   function writeActive(account: AccountSummary, isActive: boolean): void {
+    if (isActive && !account.isActive && account.deactivatedAt !== null) {
+      const closed: AccountBreak = {
+        deactivatedAt: account.deactivatedAt,
+        reactivatedAt: new Date().toISOString(),
+      }
+      account.breaks = [...(account.breaks ?? []), closed]
+    }
     if (isActive && !account.isActive) account.deactivatedAt = null
     if (!isActive && account.isActive) account.deactivatedAt = new Date().toISOString()
     account.isActive = isActive
@@ -442,7 +479,7 @@ export function createMockAccountsAdapter(
     async listRoster() {
       return structuredClone(
         accounts.map(
-          ({ id, fullName, phone, roleTitle, isActive, deactivatedAt, assignments }) => ({
+          ({ id, fullName, phone, roleTitle, isActive, deactivatedAt, assignments, breaks }) => ({
             id,
             fullName,
             phone,
@@ -450,9 +487,15 @@ export function createMockAccountsAdapter(
             isActive,
             deactivatedAt,
             assignments,
+            ...(breaks?.length ? { breaks } : {}),
           }),
         ),
       )
+    },
+
+    async listOwnBreaks() {
+      const own = accounts.find((account) => account.id === viewerId)
+      return structuredClone([...(own?.breaks ?? [])])
     },
 
     async listIdentities() {

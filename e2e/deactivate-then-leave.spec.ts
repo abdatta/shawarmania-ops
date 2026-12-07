@@ -32,14 +32,17 @@ test('a manager deactivates somebody into Deactivated, and removes another', asy
   await expect(page.getByRole('row', { name: /Demo Weekend Biller/ })).toHaveCount(0)
   await expect(page.getByTestId('toggle-departed')).toHaveCount(0)
   const toggle = page.getByTestId('toggle-deactivated')
-  await expect(toggle).toHaveText('Deactivated · 2 · Show')
+  // The Biller, and By staff's walkthrough "Demo Gone Last Month", switched
+  // off on the 20th of last month and never removed
+  // (by-staff-follows-the-month).
+  await expect(toggle).toHaveText('Deactivated · 3 · Show')
 
   let row = await openActions(page, 'Demo Helper')
   await row.getByRole('button', { name: 'Deactivate' }).click()
   const deactivate = page.getByRole('dialog', { name: 'Deactivate Demo Helper?' })
   await expect(deactivate).toContainText('They move to Deactivated')
   await deactivate.getByRole('button', { name: 'Deactivate' }).click()
-  await expect(toggle).toHaveText('Deactivated · 3 · Hide')
+  await expect(toggle).toHaveText('Deactivated · 4 · Hide')
   // Said where the thumb is, with the section they moved to already open.
   await expect(page.getByTestId('team-notice')).toHaveText(/Demo Helper deactivated/)
   await expect(toggle).toHaveAttribute('aria-expanded', 'true')
@@ -59,7 +62,7 @@ test('a manager deactivates somebody into Deactivated, and removes another', asy
   await expect(page.getByTestId('team-notice')).toHaveText(/Demo Weekend Biller removed/)
 
   await expect(page.getByRole('row', { name: /Demo Weekend Biller/ })).toHaveCount(0)
-  await expect(toggle).toHaveText('Deactivated · 2 · Hide')
+  await expect(toggle).toHaveText('Deactivated · 3 · Hide')
 })
 
 test('By day lists a deactivated person on their deactivation day and not the day after', async ({

@@ -8,6 +8,7 @@ import { createMockAggregatorSyncAdapter } from './aggregator-sync'
 import { DEMO_OUTLET_ID, DEMO_SECOND_OUTLET_ID } from './store'
 import { createDemoAccounts, createMockAccountsAdapter } from './accounts'
 import { createMockAttendanceAdapter } from './attendance'
+import { staffMonthsWalkthrough } from './fixtures/staff-months'
 import { createMockBillingAdapter } from './billing'
 import { createDemoCampaigns, createMockCampaignsAdapter, type DemoCampaigns } from './campaigns'
 import { createMockCashDrawerAdapter } from './cash-drawer'
@@ -120,6 +121,13 @@ export function createDemoData(
      * test that does not reads the seven named customers alone.
      */
     customerCrowd?: boolean
+    /**
+     * Add the staff-months walkthrough (by-staff-follows-the-month, design D8):
+     * one Kalyani employee per case the owner tries on By staff, their breaks
+     * and their days, and a short break on the Staff persona. Only the demo root
+     * asks; a test that does not keeps the people and months it always had.
+     */
+    staffMonthsWalkthrough?: boolean
   } = {},
 ): DemoData {
   const {
@@ -127,6 +135,7 @@ export function createDemoData(
     fixedCosts = false,
     deliveryWalkthrough = false,
     customerCrowd = false,
+    staffMonthsWalkthrough: walkthrough = false,
     ...storeOptions
   } = options
   const store = createDemoStore({ billingLifecycle: true, ...storeOptions })
@@ -137,9 +146,12 @@ export function createDemoData(
   } else emptyDishWorkflow(store)
   if (fixedCosts) seedDemoFixedCosts(store)
   return {
-    accounts: createDemoAccounts(),
+    accounts: createDemoAccounts({ staffMonthsWalkthrough: walkthrough }),
     store,
-    attendance: createMockAttendanceAdapter({ attendanceRules: store.attendanceRules }),
+    attendance: createMockAttendanceAdapter({
+      attendanceRules: store.attendanceRules,
+      ...(walkthrough ? { walkthrough: (today: string) => staffMonthsWalkthrough(today) } : {}),
+    }),
     // Measured against the store's own today, so the customers' thirty days
     // and the bills they are counted from agree about which day it is.
     customers: createDemoCustomers(store.today, { crowd: customerCrowd }),

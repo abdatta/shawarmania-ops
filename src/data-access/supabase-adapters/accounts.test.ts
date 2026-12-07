@@ -147,3 +147,85 @@ describe('the attendance roster', () => {
     expect(invoke).not.toHaveBeenCalled()
   })
 })
+
+describe('the break history (by-staff-follows-the-month, design D6)', () => {
+  it('rides on the roster read, oldest first, and is absent where there is none', async () => {
+    const order = vi.fn().mockResolvedValue({
+      data: [
+        {
+          id: 'person-1',
+          full_name: 'Came Back',
+          phone: null,
+          is_active: true,
+          deactivated_at: null,
+          role_title: null,
+          assignments: [],
+          account_breaks: [
+            { deactivated_at: '2026-11-10T09:30:00Z', reactivated_at: '2026-11-17T04:30:00Z' },
+            { deactivated_at: '2026-10-02T09:30:00Z', reactivated_at: '2026-10-05T04:30:00Z' },
+          ],
+        },
+        {
+          id: 'person-2',
+          full_name: 'Never Away',
+          phone: null,
+          is_active: true,
+          deactivated_at: null,
+          role_title: null,
+          assignments: [],
+          account_breaks: [],
+        },
+      ],
+      error: null,
+    })
+    const select = vi.fn(() => ({ order }))
+    const adapter = createSupabaseAccountsAdapter({
+      from: vi.fn(() => ({ select })),
+      functions: { invoke: vi.fn() },
+    } as unknown as SupabaseClient<Database>)
+
+    const [cameBack, neverAway] = await adapter.listRoster()
+    expect(select).toHaveBeenCalledWith(
+      expect.stringContaining('account_breaks(deactivated_at, reactivated_at)'),
+    )
+    expect(cameBack!.breaks).toEqual([
+      { deactivatedAt: '2026-10-02T09:30:00Z', reactivatedAt: '2026-10-05T04:30:00Z' },
+      { deactivatedAt: '2026-11-10T09:30:00Z', reactivatedAt: '2026-11-17T04:30:00Z' },
+    ])
+    expect(neverAway).not.toHaveProperty('breaks')
+  })
+
+  it('reads only the reader’s own breaks, even for an owner who may see everyone’s', async () => {
+    const eq = vi.fn().mockResolvedValue({
+      data: [{ deactivated_at: '2026-11-10T09:30:00Z', reactivated_at: '2026-11-17T04:30:00Z' }],
+      error: null,
+    })
+    const select = vi.fn(() => ({ eq }))
+    const from = vi.fn(() => ({ select }))
+    const adapter = createSupabaseAccountsAdapter({
+      from,
+      auth: {
+        getSession: vi.fn().mockResolvedValue({ data: { session: { user: { id: 'me' } } } }),
+      },
+      functions: { invoke: vi.fn() },
+    } as unknown as SupabaseClient<Database>)
+
+    expect(await adapter.listOwnBreaks()).toEqual([
+      { deactivatedAt: '2026-11-10T09:30:00Z', reactivatedAt: '2026-11-17T04:30:00Z' },
+    ])
+    expect(from).toHaveBeenCalledWith('account_breaks')
+    expect(eq).toHaveBeenCalledWith('person_id', 'me')
+  })
+
+  it('asks nothing without a session', async () => {
+    const from = vi.fn()
+    const adapter = createSupabaseAccountsAdapter({
+      from,
+      auth: { getSession: vi.fn().mockResolvedValue({ data: { session: null } }) },
+      functions: { invoke: vi.fn() },
+    } as unknown as SupabaseClient<Database>)
+
+    expect(await adapter.listOwnBreaks()).toEqual([])
+    expect(from).not.toHaveBeenCalled()
+  })
+})

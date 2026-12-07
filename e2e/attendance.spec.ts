@@ -750,3 +750,72 @@ test('the owner settles a day at an outlet they are not assigned to', async ({ p
   await expect(page.getByTestId('away-reason')).toBeVisible()
   await expect(page.getByText(/nothing is refused for being elsewhere/i)).toBeVisible()
 })
+
+/**
+ * By staff follows the month (by-staff-follows-the-month, cases 1, 4 and 11),
+ * on the walkthrough people the demo adds, at a fixed 20 July 2026. Holds only
+ * with `staff-months` on; off, the picker and arrows are today's, which the
+ * test above already walks.
+ */
+test(
+  'by staff offers a person only in the months they worked, and its month picker reaches the rest',
+  { tag: '@cg-on:staff-months' },
+  async ({ page }) => {
+    // The walkthrough's ids (src/data-access/mock/fixtures/staff-months.ts).
+    const GONE_LAST_MONTH = 'd1000000-0000-4000-c000-000000000001'
+    const BACK_THIS_MONTH = 'd1000000-0000-4000-c000-000000000002'
+    const WEEK_OFF = 'd1000000-0000-4000-c000-000000000003'
+    const FORMER = 'd1000000-0000-4000-a000-000000000009'
+
+    await page.clock.setFixedTime(MID_MONTH)
+    await page.goto('demo/owner/attendance')
+    await page.getByTestId('axis-staff').click()
+    const picker = page.getByTestId('person-picker')
+    const label = page.getByTestId('range-label')
+    const previous = page.getByRole('button', { name: 'Previous month' })
+    const next = page.getByRole('button', { name: 'Next month' })
+    const offered = () =>
+      picker
+        .locator('option')
+        .evaluateAll((nodes) => nodes.map((node) => (node as HTMLOptionElement).value))
+
+    // Case 1: switched off on 20 June and never removed. Not July's; June's,
+    // where the month after has nothing of his.
+    await expect(label).toHaveText('July 2026')
+    expect(await offered()).not.toContain(GONE_LAST_MONTH)
+    await picker.selectOption(WEEK_OFF)
+    await previous.click()
+    await expect(label).toHaveText('June 2026')
+    await expect.poll(offered).toContain(GONE_LAST_MONTH)
+    await picker.selectOption(GONE_LAST_MONTH)
+    await expect(next).toBeDisabled()
+
+    // Case 4: away from 2 May to 1 July. From July her arrow skips June.
+    await picker.selectOption(WEEK_OFF)
+    await next.click()
+    await expect(label).toHaveText('July 2026')
+    await picker.selectOption(BACK_THIS_MONTH)
+    await previous.click()
+    await expect(label).toHaveText('May 2026')
+    // And her month picker greys out June.
+    await label.click()
+    const months = page.getByTestId('month-picker')
+    await expect(months.getByRole('button', { name: 'June 2026' })).toBeDisabled()
+    await months.getByRole('button', { name: 'July 2026' }).click()
+    await expect(label).toHaveText('July 2026')
+
+    // Case 11: the earliest months, which only somebody long gone worked. June
+    // offers them; their picker reaches back to where they started.
+    await picker.selectOption(WEEK_OFF)
+    await previous.click()
+    await expect(label).toHaveText('June 2026')
+    await picker.selectOption(FORMER)
+    await label.click()
+    await months.getByRole('button', { name: 'Previous year' }).click()
+    await expect(months.getByTestId('picker-year')).toHaveText('2025')
+    await months.getByRole('button', { name: 'February 2025' }).click()
+    await expect(label).toHaveText('February 2025')
+    expect(await offered()).toEqual([FORMER])
+    await expect(previous).toBeDisabled()
+  },
+)

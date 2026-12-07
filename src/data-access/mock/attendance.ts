@@ -3,6 +3,7 @@ import { BLOCKED_AWAY_MESSAGE, shopVerdict } from '@/features/attendance/at-the-
 import type { PositionReading } from '@/lib/geolocation'
 
 import type {
+  Assignment,
   AttendanceAdapter,
   AttendanceApproval,
   AttendanceAttempt,
@@ -21,6 +22,7 @@ import {
   liveAssignments,
   wasStaffAtOn,
 } from '../adapters'
+import type { Tables } from '../database.types'
 import { accountFixtures, assignmentFixtures } from './fixtures/accounts'
 import { attendanceSeeds, type AttendanceSeed } from './fixtures/attendance'
 import { OUTLET_KALYANI_ID, outletFixtures } from './fixtures/outlets'
@@ -51,8 +53,10 @@ function outletFor(outletId: string) {
   return outlet
 }
 
-function personFor(personId: string) {
-  const person = accountFixtures.find((candidate) => candidate.id === personId)
+function personFor(personId: string, extra: readonly Tables<'profiles'>[] = []) {
+  const person =
+    accountFixtures.find((candidate) => candidate.id === personId) ??
+    extra.find((candidate) => candidate.id === personId)
   if (!person) throw new Error(`No demo person: ${personId}`)
   return person
 }
@@ -120,6 +124,15 @@ export function createMockAttendanceAdapter(
      * writes them (#81). Absent, the fixture rows' own: both off.
      */
     attendanceRules?: ReadonlyMap<string, OutletAttendanceRules>
+    /**
+     * The staff-months walkthrough's extra people, their assignments and their
+     * days (by-staff-follows-the-month, design D8). Only the demo root passes it.
+     */
+    walkthrough?: (today: string) => {
+      profiles: Tables<'profiles'>[]
+      assignments: Readonly<Record<string, Assignment[]>>
+      seeds: AttendanceSeed[]
+    }
   } = {},
 ): AttendanceAdapter {
   /** The outlet's fence and the rules it settles check-ins by, as they stand now. */
@@ -144,6 +157,12 @@ export function createMockAttendanceAdapter(
     referenceNow(),
     businessDayCutover(outletFor(OUTLET_KALYANI_ID)),
   )
+
+  const walkthrough = options.walkthrough?.(today) ?? null
+  const walkthroughPeople = walkthrough?.profiles ?? []
+  /** Every assignment a person holds, the walkthrough's people included. */
+  const assignmentsOf = (personId: string): Assignment[] =>
+    assignmentFixtures[personId] ?? walkthrough?.assignments[personId] ?? []
 
   /** `09:04` on a business date, as an instant. Demo data, so IST is assumed. */
   const instantAt = (businessDate: string, time: string): string =>
@@ -227,7 +246,7 @@ export function createMockAttendanceAdapter(
    * shift's, and asking here keeps that assumption from spreading silently.
    */
   const soleOutletFor = (personId: string): string => {
-    const outlets = assignedOutlets(assignmentFixtures[personId] ?? [])
+    const outlets = assignedOutlets(assignmentsOf(personId))
     const [only] = outlets
     if (outlets.length !== 1 || !only) {
       throw new Error(
@@ -238,7 +257,7 @@ export function createMockAttendanceAdapter(
   }
 
   const materialise = (seed: AttendanceSeed, index: number): AttendanceRecord => {
-    const person = personFor(seed.personId)
+    const person = personFor(seed.personId, walkthroughPeople)
     const initialOutletId = seed.outletId ?? soleOutletFor(seed.personId)
     const businessDate = shiftBusinessDate(today, -seed.daysAgo)
     const initialCheckIn = eventFrom(businessDate, initialOutletId, seed.checkIn)
@@ -406,7 +425,10 @@ export function createMockAttendanceAdapter(
     }
   }
 
-  const records: AttendanceRecord[] = attendanceSeeds.map(materialise)
+  // The walkthrough's days come last, so every fixture seed keeps its index and id.
+  const records: AttendanceRecord[] = [...attendanceSeeds, ...(walkthrough?.seeds ?? [])].map(
+    materialise,
+  )
 
   let nextId = records.length + 1
 
@@ -545,7 +567,7 @@ export function createMockAttendanceAdapter(
      */
     async listElsewhere(outletIds, businessDate) {
       const onStaffHere = (personId: string) =>
-        assignedOutlets(assignmentFixtures[personId] ?? []).some((id) => outletIds.includes(id))
+        assignedOutlets(assignmentsOf(personId)).some((id) => outletIds.includes(id))
 
       return [
         ...new Set(
@@ -625,7 +647,7 @@ export function createMockAttendanceAdapter(
       if (!outlet.is_active) {
         throw new AttendanceActionError('outlet_closed', 'This outlet is not accepting check-ins.')
       }
-      if (!assignedOutlets(assignmentFixtures[personId] ?? []).includes(outletId)) {
+      if (!assignedOutlets(assignmentsOf(personId)).includes(outletId)) {
         throw new AttendanceActionError('not_permitted', 'You are not assigned to this outlet.')
       }
       const serverBusinessDate = resolveBusinessDate(new Date(serverAt), businessDayCutover(outlet))
@@ -678,7 +700,7 @@ export function createMockAttendanceAdapter(
       // check-in away from the shop is refused before anything is written, so a
       // refused attempt id is never remembered — exactly where
       // `attendance_submit_attempt_v3` refuses it.
-      const staffAccount = { assignments: assignmentFixtures[personId] ?? [] }
+      const staffAccount = { assignments: assignmentsOf(personId) }
       const otherFences = assignedOutlets(staffAccount.assignments)
         .filter((id) => id !== outletId && isStaffAt(staffAccount, id))
         .map(fenceOf)
@@ -688,7 +710,7 @@ export function createMockAttendanceAdapter(
         throw new AttendanceActionError('blocked_away', BLOCKED_AWAY_MESSAGE)
       }
 
-      const person = personFor(personId)
+      const person = personFor(personId, walkthroughPeople)
       const event = eventFromReading(outlet, reading, serverAt)
 
       const nextAttemptId = attemptId ?? crypto.randomUUID()
@@ -820,7 +842,7 @@ export function createMockAttendanceAdapter(
         )
       }
 
-      const subject = { assignments: assignmentFixtures[personId] ?? [] }
+      const subject = { assignments: assignmentsOf(personId) }
       if (!isStaffAt(subject, outletId) || !wasStaffAtOn(subject, outletId, businessDate)) {
         throw new AttendanceActionError(
           'manual_refused',
@@ -828,7 +850,7 @@ export function createMockAttendanceAdapter(
         )
       }
 
-      const actorAssignments = assignmentFixtures[enteredBy] ?? []
+      const actorAssignments = assignmentsOf(enteredBy)
       const mayEnter = liveAssignments(actorAssignments).some(
         (assignment) =>
           assignment.role === 'super_admin' ||
@@ -860,7 +882,7 @@ export function createMockAttendanceAdapter(
         )
       }
 
-      const person = personFor(personId)
+      const person = personFor(personId, walkthroughPeople)
       const record: AttendanceRecord = existing ?? {
         id: `d3000000-0000-4000-a000-${String(nextId++).padStart(12, '0')}`,
         outletId,

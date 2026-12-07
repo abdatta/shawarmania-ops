@@ -115,6 +115,7 @@ export function DemoRoot() {
         fixedCosts: true,
         deliveryWalkthrough: true,
         customerCrowd: true,
+        staffMonthsWalkthrough: true,
       }),
     // resetCount is the point of this dependency: a fresh dataset is exactly
     // what a reset is.

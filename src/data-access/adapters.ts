@@ -359,6 +359,12 @@ export function deriveAccountLifecycle(
     : { kind: 'active' }
 }
 
+/** One closed break: switched off, then on again (by-staff-follows-the-month, D6). */
+export interface AccountBreak {
+  deactivatedAt: string
+  reactivatedAt: string
+}
+
 export interface AccountSummary {
   id: string
   fullName: string
@@ -377,6 +383,13 @@ export interface AccountSummary {
    * inactive account with none was deactivated before it was recorded.
    */
   deactivatedAt: string | null
+  /**
+   * Every earlier break a reactivation closed, by the database clock
+   * (by-staff-follows-the-month, design D6). The current deactivation is
+   * `deactivatedAt`, never in here. Absent where the read did not ask for them,
+   * which every reader takes as none.
+   */
+  breaks?: readonly AccountBreak[]
   /** True only after Auth records a successful sign-in for this account. */
   hasSignedIn: boolean
   /** Free-text job label ("Griller"), distinct from the app-capability role. */
@@ -418,7 +431,14 @@ export interface AccountSummary {
  */
 export type RosterPerson = Pick<
   AccountSummary,
-  'id' | 'fullName' | 'phone' | 'roleTitle' | 'isActive' | 'deactivatedAt' | 'assignments'
+  | 'id'
+  | 'fullName'
+  | 'phone'
+  | 'roleTitle'
+  | 'isActive'
+  | 'deactivatedAt'
+  | 'assignments'
+  | 'breaks'
 >
 
 /**
@@ -582,6 +602,55 @@ export function wasActiveOn(
 }
 
 /**
+ * Was this account switched on at this outlet's arrival deadline on this
+ * business day (by-staff-follows-the-month, design D1)? The one rule that
+ * decides whether a day with no row is the person's to have missed.
+ *
+ * `wasActiveOn` against the current deactivation, and the same test against
+ * every earlier break a reactivation closed: a deadline falling inside a break
+ * is a day they could not have checked in. Deactivated at 15:00, the day is
+ * theirs; reactivated at 10:00, that day is theirs too; reactivated at 15:00,
+ * the next day is their first. An inactive account with no recorded moment
+ * reads true, as `wasActiveOn` does.
+ */
+export function switchedOnAt(
+  person: Pick<AccountSummary, 'isActive' | 'deactivatedAt' | 'breaks'>,
+  businessDate: string,
+  outlet: Pick<Tables<'outlets'>, 'arrival_deadline' | 'business_day_cutover'>,
+): boolean {
+  if (!wasActiveOn(person, businessDate, outlet)) return false
+  const breaks = person.breaks ?? []
+  if (breaks.length === 0) return true
+  const deadline = Date.parse(
+    instantOnBusinessDay(
+      businessDate,
+      outlet.arrival_deadline ?? outlet.business_day_cutover,
+      outlet.business_day_cutover,
+    ),
+  )
+  return !breaks.some(
+    (gap) => Date.parse(gap.deactivatedAt) <= deadline && deadline < Date.parse(gap.reactivatedAt),
+  )
+}
+
+/**
+ * Is this business day inside a break a reactivation closed, as the roll-call
+ * notes it: from the business day of the deactivation up to the day before the
+ * business day of the reactivation (design D2)?
+ */
+export function insideClosedBreak(
+  person: Pick<AccountSummary, 'breaks'>,
+  businessDate: string,
+  outlet: Pick<Tables<'outlets'>, 'business_day_cutover'>,
+): boolean {
+  return (person.breaks ?? []).some(
+    (gap) =>
+      resolveBusinessDate(gap.deactivatedAt, outlet.business_day_cutover) <= businessDate &&
+      businessDate < resolveBusinessDate(gap.reactivatedAt, outlet.business_day_cutover),
+  )
+}
+
+/**
  * The Kolkata calendar day of a deactivation: the day Team shows and Remove ends
  * outlets on (design D10).
  */
@@ -670,6 +739,11 @@ export interface AccountsAdapter {
    * manage does not narrow it, and no identifier, invite or fingerprint is read.
    */
   listRoster(): Promise<RosterPerson[]>
+  /**
+   * The reader's own closed breaks, for My attendance (by-staff-follows-the-month,
+   * design D6). Read only with `staff-months` on.
+   */
+  listOwnBreaks(): Promise<AccountBreak[]>
   /**
    * The identity of every account the caller may manage, and their own, keyed
    * by person — the privileged half of `listAccounts`, read on its own so Team

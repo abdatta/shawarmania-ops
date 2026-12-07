@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 
+import { useChangeGate } from '@/change-gates/context'
 import { EmptyState } from '@/components/layout/empty-state'
 import { PageHeader } from '@/components/layout/page-header'
 import { Badge, BadgeDot } from '@/components/ui/badge'
@@ -31,8 +32,11 @@ import {
   AttendanceActionError,
   isRecoverableSetRefusal,
   isStaffAt,
+  isStaffRole,
   deactivationBusinessDay,
   deactivationDay,
+  insideClosedBreak,
+  switchedOnAt,
   wasActiveOn,
   wasStaffAtOn,
 } from '@/data-access/adapters'
@@ -71,6 +75,7 @@ import {
   EventEvidence,
 } from './evidence'
 import { RangePicker } from './range-picker'
+import { nearestStaffMonth, splitAtBreaks, staffedIn, staffMonthList } from './staff-months'
 import { useWaitingCounts, waitingAt, waitingLabel } from './waiting-counts'
 
 /**
@@ -143,6 +148,7 @@ export function OutletAttendance() {
 
   const [axis, setAxis] = useState<Axis>('day')
   const [error, setError] = useState<string | null>(null)
+  const staffMonths = useChangeGate('staff-months')
 
   // Who may see what, applied the same way `useOutletScope` applies it: the
   // owner reads every outlet, everybody else reads the ones they are assigned
@@ -175,6 +181,12 @@ export function OutletAttendance() {
   const [loaded, setLoaded] = useState<{
     outlets: Tables<'outlets'>[]
     people: RosterPerson[]
+    /**
+     * Everybody who has ever been staff at a readable outlet, live or ended,
+     * active or not. By staff offers from it month by month with `staff-months`
+     * on (by-staff-follows-the-month, design D3); nothing else reads it.
+     */
+    everStaff: RosterPerson[]
   } | null>(null)
 
   // Keyed on the outlets themselves, as a string, not on `mine`: a revalidated
@@ -197,6 +209,15 @@ export function OutletAttendance() {
           // them they work at.
           people: list
             .filter((account) => outlets.some((outlet) => isStaffAt(account, outlet.id)))
+            .sort((a, b) => a.fullName.localeCompare(b.fullName)),
+          everStaff: list
+            .filter((account) =>
+              account.assignments.some(
+                (assignment) =>
+                  isStaffRole(assignment.role) &&
+                  outlets.some((outlet) => outlet.id === assignment.outletId),
+              ),
+            )
             .sort((a, b) => a.fullName.localeCompare(b.fullName)),
         })
         setError(null)
@@ -235,6 +256,18 @@ export function OutletAttendance() {
     () =>
       loaded?.people.filter((person) => scopeKey.split(',').some((id) => isStaffAt(person, id))) ??
       [],
+    [loaded, scopeKey],
+  )
+  const selectedEverStaff = useMemo(
+    () =>
+      loaded?.everStaff.filter((person) =>
+        person.assignments.some(
+          (assignment) =>
+            assignment.outletId !== null &&
+            isStaffRole(assignment.role) &&
+            scopeKey.split(',').includes(assignment.outletId),
+        ),
+      ) ?? [],
     [loaded, scopeKey],
   )
 
@@ -339,7 +372,17 @@ export function OutletAttendance() {
         // decide who is offered; they must not decide which outlets a chosen
         // person's month is assembled against, or somebody who moved shops in
         // August would read as two partial months.
-        <StaffAxis outlets={loaded.outlets} people={selectedPeople} onError={setError} />
+        //
+        // With `staff-months` on, the month decides who is offered, so the
+        // axis gets everybody who was ever staff at a selected outlet and asks
+        // each month which of them it holds (by-staff-follows-the-month, D2).
+        <StaffAxis
+          outlets={loaded.outlets}
+          people={staffMonths ? selectedEverStaff : selectedPeople}
+          outletIds={scopeKey.split(',')}
+          followsMonth={staffMonths}
+          onError={setError}
+        />
       )}
     </div>
   )
@@ -538,8 +581,13 @@ function OutletAxis({
   // were switched off after that outlet's arrival deadline
   // (a-deactivated-person-leaves-in-two-steps, design D8, D10).
   /** May this person be listed, or entered, at this outlet on a day with nothing recorded? */
+  //
+  // With `staff-months` on, a closed break counts too (by-staff-follows-the-month,
+  // design D1): a day inside one is not theirs, so it lists them only if they
+  // recorded something.
+  const staffMonths = useChangeGate('staff-months')
   const listedAt = (person: RosterPerson, date: string, outlet: Tables<'outlets'>) =>
-    wasActiveOn(person, date, outlet)
+    staffMonths ? switchedOnAt(person, date, outlet) : wasActiveOn(person, date, outlet)
 
   // Today as each selected outlet reckons it. Where the cutovers disagree the
   // later one is used, so a day that has started somewhere is openable rather
@@ -971,13 +1019,17 @@ function OutletAxis({
           // still sign in, once that day is known (design D8). That day is the
           // business day of the moment at the row's outlet: a switch-off after
           // midnight and before the cutover is noted on the day still running.
+          // With `staff-months` on, a day inside a closed break is noted the
+          // same way (design D1), so a row recorded there says why it stands
+          // apart from the days around it.
           deactivated:
-            !person.isActive &&
-            (person.deactivatedAt === null ||
-              businessDate >=
-                (outlet
-                  ? deactivationBusinessDay(person.deactivatedAt, outlet)
-                  : deactivationDay(person.deactivatedAt))),
+            (!person.isActive &&
+              (person.deactivatedAt === null ||
+                businessDate >=
+                  (outlet
+                    ? deactivationBusinessDay(person.deactivatedAt, outlet)
+                    : deactivationDay(person.deactivatedAt)))) ||
+            (staffMonths && outlet !== null && insideClosedBreak(person, businessDate, outlet)),
           offList: false,
         },
         record,
@@ -2324,12 +2376,21 @@ function ManualEntrySheet({
 function StaffAxis({
   outlets,
   people,
+  outletIds,
+  followsMonth,
   onError,
 }: {
   /** Every outlet the reader may see — never the selection. */
   outlets: readonly Tables<'outlets'>[]
-  /** Those of them staffed at a selected outlet. */
+  /**
+   * Those of them staffed at a selected outlet: live staff with `staff-months`
+   * off, everybody who ever was with it on.
+   */
   people: RosterPerson[]
+  /** The selected outlets, which the on path asks each month about. */
+  outletIds: readonly string[]
+  /** `staff-months` (by-staff-follows-the-month): the month decides who is offered. */
+  followsMonth: boolean
   onError: (message: string | null) => void
 }) {
   const { attendance } = useAdapters()
@@ -2353,10 +2414,25 @@ function StaffAxis({
   // under another person's name. Deliberately not a reset: the month stays where
   // the reader put it, because the month is a fact about what they are reading
   // and not about which shops are on.
-  const personId = people.some((candidate) => candidate.id === chosenPersonId)
+  //
+  // With `staff-months` on, the list is the month's (design D2): whoever holds
+  // at least one staff day at a selected outlet in it, up to today. The choice
+  // is remembered across months (D5), so returning to a month that offers the
+  // person reads them again.
+  const outletKey = outletIds.join(',')
+  const offered = useMemo(
+    () =>
+      followsMonth
+        ? people.filter((candidate) =>
+            staffedIn(candidate, { outlets, outletIds: outletKey.split(','), range, today }),
+          )
+        : people,
+    [followsMonth, people, outlets, outletKey, range, today],
+  )
+  const personId = offered.some((candidate) => candidate.id === chosenPersonId)
     ? chosenPersonId
-    : (people[0]?.id ?? '')
-  const person = people.find((candidate) => candidate.id === personId) ?? null
+    : (offered[0]?.id ?? '')
+  const person = offered.find((candidate) => candidate.id === personId) ?? null
 
   // Which read `loaded` actually holds. Loading is derived from it lagging what
   // is being asked for, rather than blanked at the top of the effect — the same
@@ -2385,6 +2461,28 @@ function StaffAxis({
 
   const days: DayRow[] = useMemo(() => {
     if (!records || !person) return []
+    if (followsMonth) {
+      // Every day the account was switched on at the deadline, and no other
+      // (design D2): the current deactivation and every closed break cut the
+      // windows, so neither paints absent.
+      return assembleRange({
+        records,
+        outlets,
+        range,
+        windows: splitAtBreaks(
+          person,
+          person.assignments
+            .filter((assignment) => assignment.outletId !== null)
+            .map(({ outletId, startedOn, endedOn }) => ({
+              outletId: outletId as string,
+              startedOn,
+              endedOn,
+            })),
+          outlets,
+          range,
+        ),
+      })
+    }
     return assembleRange({
       records,
       outlets,
@@ -2410,7 +2508,50 @@ function StaffAxis({
           }
         }),
     })
-  }, [records, person, outlets, range])
+  }, [records, person, outlets, range, followsMonth])
+
+  // Where the arrows go with `staff-months` on (design D4): to the shown
+  // person's nearest month either side that offers them, skipping every month
+  // that does not; with nobody shown, one month, within the month list.
+  const months = useMemo(
+    () => (followsMonth ? staffMonthList(people, outletKey.split(','), today) : undefined),
+    [followsMonth, people, outletKey, today],
+  )
+  // What the month picker lets a reader pick: with a person shown, only the
+  // months that offer them, as the arrows do (the owner, 2026-12-05); with
+  // nobody shown, every month since the first of these outlets' staff started.
+  // A month only somebody else worked is reached by picking a person who was
+  // there, and a month nobody overlaps at all stays reachable through the empty
+  // view's own picker.
+  const pickable = useMemo(
+    () =>
+      person && months
+        ? months.filter((month) =>
+            staffedIn(person, { outlets, outletIds: outletKey.split(','), range: month, today }),
+          )
+        : months,
+    [person, months, outlets, outletKey, today],
+  )
+  const stepTo = followsMonth
+    ? (direction: -1 | 1): DateRange | null => {
+        if (person) {
+          return nearestStaffMonth(person, {
+            outlets,
+            outletIds: outletKey.split(','),
+            from: range,
+            direction,
+            today,
+          })
+        }
+        // The nearest listed month that way, so a month the chips left before
+        // anybody started (or one month on, between people) still has a way out.
+        const candidates = (months ?? []).filter((month) =>
+          direction === 1 ? month.from > range.from : month.from < range.from,
+        )
+        if (candidates.length === 0) return null
+        return direction === 1 ? candidates[candidates.length - 1]! : candidates[0]!
+      }
+    : undefined
 
   if (people.length === 0) {
     return (
@@ -2433,23 +2574,42 @@ function StaffAxis({
         time — the same caption the outlet chips dropped, for the same reason.
         The accessible name stays, because a bare combobox announces nothing.
       */}
-      <Select
-        aria-label="Whose attendance"
-        data-testid="person-picker"
-        className="mb-3"
-        value={personId}
-        onChange={(event) => setChosenPersonId(event.target.value)}
-      >
-        {people.map((candidate) => (
-          <option key={candidate.id} value={candidate.id}>
-            {candidate.fullName}
-          </option>
-        ))}
-      </Select>
+      {offered.length > 0 && (
+        <Select
+          aria-label="Whose attendance"
+          data-testid="person-picker"
+          className="mb-3"
+          value={personId}
+          onChange={(event) => setChosenPersonId(event.target.value)}
+        >
+          {offered.map((candidate) => (
+            <option key={candidate.id} value={candidate.id}>
+              {candidate.fullName}
+            </option>
+          ))}
+        </Select>
+      )}
 
-      <RangePicker range={range} today={today} onChange={setRange} />
+      <RangePicker
+        range={range}
+        today={today}
+        onChange={setRange}
+        stepTo={stepTo}
+        months={pickable}
+      />
 
-      {records === null ? (
+      {offered.length === 0 ? (
+        // A month the chips hold nobody for keeps its month control, so the
+        // reader can walk out of it (design D2).
+        <EmptyState
+          icon={CalendarCheck}
+          title={`Nobody was on these outlets' staff in ${new Intl.DateTimeFormat('en-IN', {
+            timeZone: 'UTC',
+            month: 'long',
+            year: 'numeric',
+          }).format(new Date(`${range.from}T00:00:00Z`))}.`}
+        />
+      ) : records === null ? (
         <>
           <LoadingBlock label="the summary" className="mb-3" />
           <LoadingList label="this person’s days" data-testid="range-loading" />

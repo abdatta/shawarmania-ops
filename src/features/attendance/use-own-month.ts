@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 
+import { useChangeGate } from '@/change-gates/context'
 import { useAdapters, type Tables } from '@/data-access'
-import type { AttendanceRecord } from '@/data-access/adapters'
+import type { AccountBreak, AttendanceRecord } from '@/data-access/adapters'
 import { useSession } from '@/session/context'
 
 import { assembleRange, type DateRange, type DayRow } from './attendance-range'
+import { splitAtBreaks } from './staff-months'
 
 /**
  * One month of a person's own days, as My attendance reads them
@@ -22,7 +24,13 @@ export function useOwnMonth(
   nonce: unknown = null,
 ): { days: DayRow[] | null; failed: boolean } {
   const session = useSession()
-  const { attendance } = useAdapters()
+  const { attendance, accounts } = useAdapters()
+  const staffMonths = useChangeGate('staff-months')
+  // Their own closed breaks, read once (by-staff-follows-the-month, design D2):
+  // a day inside one was not theirs, so it reads as nothing rather than absent,
+  // the same way By staff reads it. Null until read; a failed read paints the
+  // month as it was before the change rather than not at all.
+  const [breaks, setBreaks] = useState<readonly AccountBreak[] | null>(null)
   const [records, setRecords] = useState<{ key: string; rows: AttendanceRecord[] } | null>(null)
   const [failed, setFailed] = useState(false)
   const [visible, setVisible] = useState(0)
@@ -35,6 +43,22 @@ export function useOwnMonth(
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [])
+
+  useEffect(() => {
+    if (!staffMonths || !personId) return
+    let active = true
+    void accounts
+      .listOwnBreaks()
+      .then((rows) => {
+        if (active) setBreaks(rows)
+      })
+      .catch(() => {
+        if (active) setBreaks([])
+      })
+    return () => {
+      active = false
+    }
+  }, [accounts, staffMonths, personId])
 
   useEffect(() => {
     if (!personId || !range) return
@@ -56,21 +80,27 @@ export function useOwnMonth(
 
   const days = useMemo(() => {
     if (!outlets || !range || !records || records.key !== key) return null
+    if (staffMonths && breaks === null) return null
+    // The session's own assignments, so a range reaching before they were
+    // hired paints nothing there.
+    const windows = session.assignments
+      .filter((assignment) => assignment.outletId !== null)
+      .map(({ outletId, startedOn, endedOn }) => ({
+        outletId: outletId as string,
+        startedOn,
+        endedOn,
+      }))
     return assembleRange({
       records: records.rows,
       outlets,
       range,
-      // The session's own assignments, so a range reaching before they were
-      // hired paints nothing there.
-      windows: session.assignments
-        .filter((assignment) => assignment.outletId !== null)
-        .map(({ outletId, startedOn, endedOn }) => ({
-          outletId: outletId as string,
-          startedOn,
-          endedOn,
-        })),
+      // Signed in, so switched on now: only the closed breaks cut the month.
+      windows:
+        staffMonths && breaks !== null
+          ? splitAtBreaks({ isActive: true, deactivatedAt: null, breaks }, windows, outlets, range)
+          : windows,
     })
-  }, [key, outlets, range, records, session.assignments])
+  }, [key, outlets, range, records, session.assignments, staffMonths, breaks])
 
   return { days, failed }
 }

@@ -2,6 +2,7 @@ import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js'
 
 import {
   AccountActionError,
+  type AccountBreak,
   joinAccount,
   type AccountIdentity,
   type AccountSummary,
@@ -34,9 +35,26 @@ import { signalHumanSessionInvalid } from '../../session/human-session-invalid'
 // The assignments come back embedded rather than in a second query: a person
 // and where they work are one answer to one question, and two round trips
 // would let the list render somebody whose placement had not arrived yet.
+//
+// The closed breaks ride along the same way (by-staff-follows-the-month,
+// design D6): read under `account_breaks_select`, which mirrors the profile's
+// own policy, so the embed never shows a break of somebody the reader cannot
+// see, and costs no request of its own.
 const PROFILE_COLUMNS =
   'id, full_name, phone, is_active, deactivated_at, role_title, ' +
-  'assignments(id, role, outlet_id, started_on, ended_on)'
+  'assignments(id, role, outlet_id, started_on, ended_on), ' +
+  'account_breaks(deactivated_at, reactivated_at)'
+
+interface BreakRow {
+  deactivated_at: string
+  reactivated_at: string
+}
+
+function toBreaks(rows: BreakRow[] | null | undefined): AccountBreak[] {
+  return (rows ?? [])
+    .map((row) => ({ deactivatedAt: row.deactivated_at, reactivatedAt: row.reactivated_at }))
+    .sort((a, b) => a.deactivatedAt.localeCompare(b.deactivatedAt))
+}
 
 interface AssignmentRow {
   id: string
@@ -54,6 +72,7 @@ interface ProfileRow {
   deactivated_at: string | null
   role_title: string | null
   assignments: AssignmentRow[] | null
+  account_breaks?: BreakRow[] | null
 }
 
 function toAssignments(rows: AssignmentRow[] | null): Assignment[] {
@@ -150,15 +169,19 @@ async function callAdmin<T>(
 }
 
 export function createSupabaseAccountsAdapter(client: SupabaseClient<Database>): AccountsAdapter {
-  const toRosterPerson = (profile: ProfileRow): RosterPerson => ({
-    id: profile.id,
-    fullName: profile.full_name,
-    phone: profile.phone,
-    roleTitle: profile.role_title,
-    isActive: profile.is_active,
-    deactivatedAt: profile.deactivated_at,
-    assignments: toAssignments(profile.assignments),
-  })
+  const toRosterPerson = (profile: ProfileRow): RosterPerson => {
+    const breaks = toBreaks(profile.account_breaks)
+    return {
+      id: profile.id,
+      fullName: profile.full_name,
+      phone: profile.phone,
+      roleTitle: profile.role_title,
+      isActive: profile.is_active,
+      deactivatedAt: profile.deactivated_at,
+      assignments: toAssignments(profile.assignments),
+      ...(breaks.length > 0 ? { breaks } : {}),
+    }
+  }
 
   const roster = async (): Promise<RosterPerson[]> => {
     const { data, error } = await client.from('profiles').select(PROFILE_COLUMNS).order('full_name')
@@ -182,6 +205,22 @@ export function createSupabaseAccountsAdapter(client: SupabaseClient<Database>):
     },
 
     listRoster: roster,
+
+    // The reader's own closed breaks, for My attendance with `staff-months` on
+    // (by-staff-follows-the-month, design D6): one select, when the tab opens,
+    // never on the counter's idle loop. Filtered to the reader by id, because
+    // the policy alone would hand an owner or a manager everybody's.
+    async listOwnBreaks() {
+      const { data: session } = await client.auth.getSession()
+      const userId = session.session?.user.id
+      if (!userId) return []
+      const { data, error } = await client
+        .from('account_breaks')
+        .select('deactivated_at, reactivated_at')
+        .eq('person_id', userId)
+      if (error) throw error
+      return toBreaks(data)
+    },
 
     listIdentities: identities,
 

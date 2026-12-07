@@ -62,6 +62,15 @@ const WORDS: Record<
       'The online receipt carries no GSTIN and no tax, and the bill detail shows no GST, as today.',
     changeNumber: 87,
   },
+
+  'staff-months': {
+    title: 'Staff by month',
+    onMeans:
+      'By staff offers the people who were staff in the month on screen, its arrows follow the person and skip the months they were away, and days inside a deactivation break never read absent.',
+    offMeans:
+      'By staff offers everybody with a live staff assignment whatever the month, its arrows move a month at a time, and a reactivation turns the break into ordinary days.',
+    changeNumber: null,
+  },
 }
 
 /**

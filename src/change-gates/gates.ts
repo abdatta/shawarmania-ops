@@ -100,6 +100,21 @@ export const CHANGE_GATES = {
     retireBy: '2027-04-30',
     roundTrip: 'none: the on path reads and writes nothing the off path must live with',
   },
+
+  /**
+   * By staff offers whoever was staff in the month on screen, its arrows follow
+   * the person, and a reactivation keeps the break, so its days read as time
+   * away rather than absence on By day, By staff and My attendance
+   * (by-staff-follows-the-month, design D1–D6). Off, all three read as today.
+   */
+  'staff-months': {
+    kind: 'change',
+    code: 'SM',
+    change: 'by-staff-follows-the-month',
+    retireBy: '2027-03-31',
+    roundTrip:
+      'none: the on path persists nothing; breaks are written by Reactivate whatever the gate, and the off path never reads them',
+  },
 } as const satisfies Record<string, ChangeGateDeclaration>
 
 export type ChangeGateKey = keyof typeof CHANGE_GATES

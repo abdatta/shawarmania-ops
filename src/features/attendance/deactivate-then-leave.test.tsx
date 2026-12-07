@@ -11,6 +11,7 @@ import { formatBusinessDate, resolveBusinessDate, shiftBusinessDate } from '@/do
 import { SessionContext } from '@/session/context'
 import { deriveSessionScope, type Session } from '@/session/session'
 
+import { monthRange } from './attendance-range'
 import { OutletAttendance } from './outlet-attendance'
 
 /**
@@ -149,6 +150,11 @@ describe('a deactivated person in attendance', () => {
     await user.click(await screen.findByTestId('axis-staff'))
     await user.selectOptions(await screen.findByTestId('person-picker'), BILLER)
     await screen.findByTestId('attendance-calendar')
+    // On the 1st and 2nd the deactivation day is last month's: read that one.
+    if (monthRange(shiftBusinessDate(today, -2)).from !== monthRange(today).from) {
+      await user.click(screen.getByRole('button', { name: 'Previous month' }))
+      await screen.findByTestId('attendance-calendar')
+    }
 
     // The deactivation day itself still reads absent: nothing was recorded.
     await waitFor(() =>
