@@ -771,6 +771,19 @@ handed.
 
 ## Operational gaps
 
+### Zomato's thirty days are measured, not stated (#88)
+
+The *Zomato signs you out in N days* card counts thirty days from the last
+accepted Zomato OTP. Zomato publishes no such figure: thirty is what three
+production sign-ins showed (`OPERATIONS.md`, *Expect a Zomato sign-in once a
+month*). If Zomato shortens it, the card comes late or not at all, and the first
+refused read still raises the lapsed card and Reconnect, so nothing is written
+wrong and the issue is still counted. A full sign-in that never asked for an OTP
+would leave the old date standing and the card would come early, never late; none
+has been seen. That an early sign-in on a live session starts a new thirty days is
+inferred from it being a fresh OAuth sign-in, and checked on the first one. Swiggy
+has no countdown: its sign-in has no measured life.
+
 ### Sign-in and activation require a connection
 
 There is no offline password validation or cached sign-in. Opening a new

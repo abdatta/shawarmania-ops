@@ -1280,15 +1280,38 @@ Hyperpure session from the live Zomato login — no second sign-in, no code, a f
 minutes. If Zomato itself has been signed out, the full sign-in runs, and only
 then does a code box appear — at the moment Zomato has actually sent one, not
 before. If nothing is wrong at all, the screen says you are still signed in and
-starts nothing. The manual upload above stays valid in every state for the day
+starts nothing. The one exception is **Sign in again** on a Zomato sign-in coming
+due *(#88)*: it still probes, and still refuses on a probe that could not tell,
+but then always runs the full sign-in, because its point is a new thirty days,
+not a repair. `request-aggregator-sync` refuses it (`early_not_enabled`) while
+the `zomato-sign-in-due` gate is off. The manual upload above stays valid in every state for the day
 even the fallback path is wanted.
 
-**Expect a Zomato sign-in about once a month.** The daily reads keep Zomato's
-24-hour idle clock renewed, but the session also has a hard life of roughly a
-month that no renewal extends (measured: 25 Aug → ~22 Sep, 22 Sep → 22 Oct
-2026). Swiggy's lapses on its own schedule. Hyperpure keeps working through a
-Zomato lapse because its token is captured separately and does not expire, so a
-green Hyperpure line says nothing about Zomato.
+**Expect a Zomato sign-in once a month.** The daily reads keep Zomato's 24-hour
+idle clock renewed, but the sign-in also has a hard life of thirty days from the
+moment its OTP was accepted, and no renewal extends it. Measured from the
+accepted codes in `aggregator_auth_requests`:
+
+| Signed in (IST) | Still reading at | Refused by |
+|---|---|---|
+| 23 Aug 2026 12:00 | 22 Sep 06:30 | 22 Sep 14:54 |
+| 23 Sep 2026 00:17 | 22 Oct 20:57 | 23 Oct 01:43 |
+| 12 Nov 2026 13:07 | 11 Dec 17:09 | 12 Dec 13:49 |
+
+*(#88, behind `zomato-sign-in-due`)* With the gate on, five days before the end
+Zomato counts as one delivery issue on the Delivery entry, the Zomato segment and
+Overview's Needs attention, and the Zomato page shows *Zomato signs you out in N
+days* (then *tomorrow*, *today*) with **Sign in again**. That runs the same full
+sign-in as Reconnect, stages and OTP included, even though Zomato still answers,
+and starts a new thirty days; the card and the counts clear on the read that
+follows. If it is ignored, the lapse arrives as before and the lapsed card with
+Reconnect takes over, still one issue. The date is the latest Zomato request that
+closed `signed_in`, never `session_saved_at`, which every daily renewal rewrites.
+
+Swiggy's sign-in has no measured life (its 12 November sign-in was still reading
+past thirty days) and gets no countdown. Hyperpure keeps working through a Zomato
+lapse because its token is captured separately and does not expire, so a green
+Hyperpure line says nothing about Zomato.
 
 **What a full sign-in looks like** *(#46)*. The sign-in's stages appear over
 the Delivery page — Starting the sign-in, Opening the partner portal, Signing in
@@ -1315,7 +1338,8 @@ the stopped card for a fresh OTP.
   stops; the runner reports the portal, signing-in and Zomato's *Done*, and
   `login.yml` reports a stop when its sign-in step fails. The stage is
   `aggregator_channel_credentials.login_stage`, readable only through
-  `aggregator_credential_health_v2`.
+  `aggregator_credential_health_v2`, or `_v3` with `zomato-sign-in-due` on, which
+  adds the last accepted sign-in (`last_signed_in_at`) and nothing else.
 
 ### Moving a delivery feed to another outlet
 
