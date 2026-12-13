@@ -1299,8 +1299,9 @@ accepted codes in `aggregator_auth_requests`:
 | 12 Nov 2026 13:07 | 11 Dec 17:09 | 12 Dec 13:49 |
 
 *(#88, behind `zomato-sign-in-due`)* With the gate on, five days before the end
-Zomato counts as one delivery issue on the Delivery entry, the Zomato segment and
-Overview's Needs attention, and the Zomato page shows *Zomato signs you out in N
+Zomato counts as one delivery issue on the Delivery entry and the Zomato segment,
+Overview's Needs attention says *Zomato sign-in ends in N days* in amber (#89; a
+lapse there reads *Zomato signed out · N days ago* in orange), and the Zomato page shows *Zomato signs you out in N
 days* (then *tomorrow*, *today*) with **Sign in again**. That runs the same full
 sign-in as Reconnect, stages and OTP included, even though Zomato still answers,
 and starts a new thirty days; the card and the counts clear on the read that
