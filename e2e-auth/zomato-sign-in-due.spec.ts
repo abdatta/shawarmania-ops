@@ -90,6 +90,19 @@ async function signIn(page: Page) {
   await expect(page).not.toHaveURL(/\/sign-in$/)
 }
 
+/**
+ * Point the page at Kalyani. Other specs in the same shard may have added
+ * outlets, and the page then opens on whichever it picks first (Staging,
+ * 13 Dec 2026); with one outlet the switcher is not drawn at all.
+ */
+async function chooseKalyani(page: Page) {
+  await expect(page.getByText('What has happened')).toBeVisible()
+  const chip = page.getByTestId(`surface-outlet-${OUTLET_KALYANI}`)
+  if ((await chip.count()) === 0 || (await chip.isDisabled())) return
+  await chip.click()
+  await expect(chip).toHaveAttribute('aria-pressed', 'true')
+}
+
 test.describe('a Zomato sign-in coming due', () => {
   test.beforeEach(async ({ request }) => setUp(request))
   test.afterEach(async ({ request }) => tearDown(request))
@@ -106,6 +119,7 @@ test.describe('a Zomato sign-in coming due', () => {
       )
 
       await page.goto('owner/ledger/delivery/zomato')
+      await chooseKalyani(page)
       await expect(
         page.getByTestId('nav-badge-delivery-needs-you').filter({ visible: true }).first(),
         // The count, then its spoken label ("Delivery: 1 item needs you").
@@ -118,6 +132,7 @@ test.describe('a Zomato sign-in coming due', () => {
       await signInAt(request, Date.now() - 60_000)
       await page.reload()
       await expect(page.getByText('What has happened')).toBeVisible()
+      await chooseKalyani(page)
       await expect(card).toHaveCount(0)
       await page.goto('owner')
       await expect(page.getByTestId('overview-attention-delivery-needs-you')).toHaveCount(0)
