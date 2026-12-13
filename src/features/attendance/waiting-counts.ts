@@ -74,6 +74,9 @@ export function useWaitingAttention(): Attention | null {
   return {
     count: total,
     label: waitingLabel(total),
-    summaryLabel: `${total} attendance ${total === 1 ? 'approval' : 'approvals'}`,
+    // Work waiting rather than wrong: routine, the plain row.
+    alerts: [
+      { level: 'routine', text: `${total} attendance ${total === 1 ? 'approval' : 'approvals'}` },
+    ],
   }
 }

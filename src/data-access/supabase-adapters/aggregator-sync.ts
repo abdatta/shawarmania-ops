@@ -1,5 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { integrationNeedsAttention, READING_WORKED } from '@/domain/delivery-attention'
+import {
+  integrationReason,
+  lapsedSince,
+  READING_WORKED,
+  type DeliveryReason,
+} from '@/domain/delivery-attention'
 import { formatBusinessDate } from '@/domain/datetime'
 import { formatPaise } from '@/domain/money'
 import { isSignInStage } from '@/domain/sign-in-progress'
@@ -523,29 +528,54 @@ export function createSupabaseAggregatorSyncAdapter(
       const issues = new Set<string>()
 
       const counts = new Map<string, number>()
-      for (const outlet of outlets.data ?? []) counts.set(outlet.outlet_id, 0)
+      // Why, beside how many, from the same reads (attention-alerts-say-what-and-how-urgent, D4).
+      const reasons = new Map<string, DeliveryReason[]>()
+      for (const outlet of outlets.data ?? []) {
+        counts.set(outlet.outlet_id, 0)
+        reasons.set(outlet.outlet_id, [])
+      }
       const bump = (outletId: string) => counts.set(outletId, (counts.get(outletId) ?? 0) + 1)
+      const because = (outletId: string, reason: DeliveryReason) =>
+        reasons.set(outletId, [...(reasons.get(outletId) ?? []), reason])
 
-      for (const row of disputed.data ?? []) bump(row.outlet_id)
+      const disputedAt = new Map<string, number>()
+      for (const row of disputed.data ?? []) {
+        bump(row.outlet_id)
+        disputedAt.set(row.outlet_id, (disputedAt.get(row.outlet_id) ?? 0) + 1)
+      }
 
       // Duplicates are per outlet and need the same pairing the page does, so they are
       // asked for through it rather than reimplemented — one rule, one answer.
       await Promise.all(
         [...counts.keys()].map(async (outletId) => {
           const [rows, state] = await Promise.all([events(outletId), health(outletId, options)])
+          const now = Date.now()
+          const reason = integrationReason(state, now)
           // A sign-in in its last five days is the same one issue a lapse is (#88,
           // design D4), and only with the gate on. integrationNeedsAttention is
           // shared with Swiggy and Hyperpure, so the OR lives here, not in it.
-          const due =
-            options.signInDue === true && signInDue({ ...state, channel }, Date.now()) !== null
-          if (integrationNeedsAttention(state) || due) {
+          const due = options.signInDue === true ? signInDue({ ...state, channel }, now) : null
+          if (reason !== null) {
             issues.add(outletId)
             bump(outletId)
+            because(outletId, {
+              kind: reason,
+              since: reason === 'signed-out' ? lapsedSince(rows) : null,
+            })
+          } else if (due !== null) {
+            issues.add(outletId)
+            bump(outletId)
+            because(outletId, { kind: 'sign-in-due', daysLeft: due.daysLeft })
           }
+          const disputedHere = disputedAt.get(outletId) ?? 0
+          if (disputedHere > 0) because(outletId, { kind: 'week-disputed', count: disputedHere })
           const duplicates = rows.filter(
             (row) => row.event.kind === 'possible-duplicate-expense' && row.resolvedAt === null,
           ).length
-          if (duplicates > 0) counts.set(outletId, (counts.get(outletId) ?? 0) + duplicates)
+          if (duplicates > 0) {
+            counts.set(outletId, (counts.get(outletId) ?? 0) + duplicates)
+            because(outletId, { kind: 'possible-duplicate', count: duplicates })
+          }
         }),
       )
 
@@ -553,6 +583,7 @@ export function createSupabaseAggregatorSyncAdapter(
         outletId,
         needing,
         integrationIssue: issues.has(outletId),
+        reasons: reasons.get(outletId) ?? [],
       }))
     },
 

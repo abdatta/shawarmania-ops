@@ -96,14 +96,19 @@ test('last month’s salary is paid now, counted in last month, and Needs attent
 }) => {
   await page.goto('demo/owner')
   const attention = page.getByTestId('overview-attention-fixed-costs-unpaid')
-  // Money first, and first in the list (owner, 2026-10-20).
-  // The amount and month move with the demo's today (she joined on last month's 20th).
-  await expect(attention).toHaveText(/^₹[\d,]+ overdue · 1 salary · from \w+$/)
-  await expect(page.locator('[data-testid^="overview-attention-"]').first()).toHaveAttribute(
-    'data-testid',
-    'overview-attention-fixed-costs-unpaid',
-  )
-  await expect(attention).toHaveAttribute('data-tone', /^(due|late)$/)
+  // Money in one line: due in its pay days (amber), overdue after (orange), with
+  // the months left to the Fixed tab (attention-alerts-say-what-and-how-urgent).
+  // The amount moves with the demo's today (she joined on last month's 20th).
+  await expect(attention).toHaveText(/^₹[\d,]+ (overdue|due) · 1 salary$/)
+  await expect(attention).toHaveAttribute('data-level', /^(high|medium)$/)
+  // First among the rows of its level: only a high row may come before it.
+  const levels = await page
+    .locator('[data-testid^="overview-attention-"]')
+    .evaluateAll((rows) =>
+      rows.map((row) => [row.getAttribute('data-testid'), row.getAttribute('data-level')]),
+    )
+  const at = levels.findIndex(([id]) => id === 'overview-attention-fixed-costs-unpaid')
+  expect(levels.slice(0, at).every(([, level]) => level === 'high')).toBe(true)
   await attention.click()
   await expect(page).toHaveURL(/ledger\/fixed-costs/)
 

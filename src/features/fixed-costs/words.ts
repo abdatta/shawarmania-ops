@@ -3,6 +3,7 @@
 import type { FixedCostsUnpaid } from '@/data-access/fixed-costs'
 import { addMonths, monthOf, type FixedCostCategory } from '@/domain/fixed-costs'
 import { formatPaise } from '@/domain/money'
+import { ALERT_TEXT_MAX, type AttentionAlert } from '@/features/attention/alerts'
 import type { AttentionTone } from '@/features/attention/tone'
 
 const MONTH = new Intl.DateTimeFormat('en-IN', { month: 'long', timeZone: 'Asia/Kolkata' })
@@ -59,6 +60,37 @@ export function overdueWords(
   const rupees = unpaid.paise - (unpaid.paise % 100)
   const first = unpaid.paise > 0 ? `${formatPaise(rupees)} overdue · ` : ''
   return `${first}${what} · from ${monthWords(unpaid.months)}`
+}
+
+/**
+ * Needs attention's row for fixed costs left unpaid
+ * (attention-alerts-say-what-and-how-urgent, design D5): money first, then
+ * *due* or *overdue*, then each kind with its count, in one line:
+ * *₹27,300 overdue · 3 salaries, 1 rent*. The level is the tone the owner chose
+ * (2026-10-20): amber (medium) in the days last month is normally paid in, the
+ * app's orange (high) after. The months stay in the spoken label and on the
+ * Fixed tab; when the kinds do not fit, they become a count of costs.
+ */
+export function overdueAlert(
+  unpaid: Pick<FixedCostsUnpaid, 'paise' | 'categories' | 'months' | 'count' | 'today'>,
+): AttentionAlert {
+  const level = overdueTone(unpaid) === 'late' ? 'high' : 'medium'
+  const kinds = (Object.keys(CATEGORY_WORDS) as FixedCostCategory[])
+    .filter((category) => (unpaid.categories[category] ?? 0) > 0)
+    .map((category) => {
+      const n = unpaid.categories[category]!
+      const [one, many] = CATEGORY_WORDS[category]
+      return `${n} ${n === 1 ? one : many}`
+    })
+  const costs = `${unpaid.count} ${unpaid.count === 1 ? 'cost' : 'costs'}`
+  if (unpaid.paise <= 0) {
+    const full = `${kinds.length > 0 ? kinds.join(', ') : costs} unpaid`
+    return { level, text: full.length <= ALERT_TEXT_MAX ? full : `${costs} unpaid` }
+  }
+  // Whole rupees, as everything on Overview reads; the Fixed tab keeps the paise.
+  const amount = `${formatPaise(unpaid.paise - (unpaid.paise % 100))} ${level === 'high' ? 'overdue' : 'due'}`
+  const full = kinds.length > 0 ? `${amount} · ${kinds.join(', ')}` : `${amount} · ${costs}`
+  return { level, text: full.length <= ALERT_TEXT_MAX ? full : `${amount} · ${costs}` }
 }
 
 /** The last day of the month's first stretch, when last month's salaries are paid. */

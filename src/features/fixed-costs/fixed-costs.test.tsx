@@ -30,7 +30,8 @@ import { deriveSessionScope, type Session } from '@/session/session'
 import { ChangeGatesForTest } from '@/test/change-gates'
 import { FixedCostPage, FixedCostsSurface } from './fixed-costs-surface'
 import { currentProRata, ProRataRows } from './ledger-fixed-costs'
-import { overdueTone, overdueWords, shortMonths } from './words'
+import { overdueAlert, overdueTone, overdueWords, shortMonths } from './words'
+import { ALERT_TEXT_MAX } from '@/features/attention/alerts'
 import { NeedsAttention } from '@/features/attention/needs-attention'
 
 /**
@@ -573,6 +574,39 @@ describe('money owed in Needs attention (owner, 2026-10-20)', () => {
     )
   })
 
+  it('is one line on Overview: amber and due in its pay days, orange and overdue after', () => {
+    expect(overdueAlert({ ...owed, today: '2026-11-02' })).toEqual({
+      level: 'medium',
+      text: '₹57,300 due · 3 salaries, 1 rent',
+    })
+    expect(overdueAlert({ ...owed, today: '2026-11-06' })).toEqual({
+      level: 'high',
+      text: '₹57,300 overdue · 3 salaries, 1 rent',
+    })
+    // An older month owed is overdue on the 2nd as well.
+    expect(
+      overdueAlert({ ...owed, months: ['2026-09-01', '2026-10-01'], today: '2026-11-02' }).level,
+    ).toBe('high')
+  })
+
+  it('gives the kinds as a count of costs when they do not fit, and fits at its longest', () => {
+    const every = {
+      count: 99,
+      months: ['2026-10-01'],
+      paise: 99_99_99_999_00,
+      categories: { salary: 40, rent: 20, utility: 30, other: 9 },
+      today: '2026-11-06',
+    }
+    expect(overdueAlert(every)).toEqual({ level: 'high', text: '₹99,99,99,999 overdue · 99 costs' })
+    expect(overdueAlert({ ...every, paise: 0 }).text).toBe('99 costs unpaid')
+    expect(overdueAlert({ ...owed, paise: 0, today: '2026-11-02' }).text).toBe(
+      '3 salaries, 1 rent unpaid',
+    )
+    for (const unpaid of [every, { ...every, paise: 0 }, { ...owed, today: '2026-11-06' }]) {
+      expect(overdueAlert(unpaid).text.length).toBeLessThanOrEqual(ALERT_TEXT_MAX)
+    }
+  })
+
   it('is due in the days last month is paid in, and late from the 6th or once older months are owed', () => {
     expect(overdueTone({ months: ['2026-10-01'], today: '2026-11-01' })).toBe('due')
     expect(overdueTone({ months: ['2026-10-01'], today: '2026-11-05' })).toBe('due')
@@ -580,17 +614,22 @@ describe('money owed in Needs attention (owner, 2026-10-20)', () => {
     expect(overdueTone({ months: ['2026-09-01', '2026-10-01'], today: '2026-11-02' })).toBe('late')
   })
 
-  it('lists it first, tinted, above attendance, which stays plain', async () => {
+  it('lists it first, amber in its pay days, above attendance, which stays plain', async () => {
     const { adapters } = withFixedCosts()
     adapters.fixedCosts.unpaid = async () => ({ ...owed, today: '2026-11-02' })
     renderWith(<NeedsAttention />, adapters)
     const money = await screen.findByTestId('overview-attention-fixed-costs-unpaid')
-    expect(money).toHaveTextContent('₹57,300 overdue · 3 salaries, 1 rent · from October')
-    expect(money).toHaveAttribute('data-tone', 'due')
+    // In its pay days: due, at the medium level (attention-alerts-say-what-and-how-urgent).
+    expect(money).toHaveTextContent('₹57,300 due · 3 salaries, 1 rent')
+    expect(money).toHaveAttribute('data-level', 'medium')
     const attendance = await screen.findByTestId('overview-attention-attendance-waiting')
-    expect(attendance).toHaveAttribute('data-tone', 'plain')
+    expect(attendance).toHaveAttribute('data-level', 'routine')
+    // First among the rows of its level: only a high row may come before it
+    // (the demo's lapsed Kanchrapara is one), and attendance comes after.
     const rows = screen.getAllByTestId(/^overview-attention-/)
-    expect(rows[0]).toBe(money)
+    const at = rows.indexOf(money)
+    expect(rows.slice(0, at).every((row) => row.getAttribute('data-level') === 'high')).toBe(true)
+    expect(rows.indexOf(attendance)).toBeGreaterThan(at)
   })
 })
 

@@ -238,6 +238,7 @@ describe('progressive Overview', () => {
           outletId: KAL,
           needing: !resolved && enabled ? 1 : 0,
           integrationIssue: !resolved && enabled,
+          reasons: !resolved && enabled ? [{ kind: 'signed-out' as const, since: null }] : [],
         },
       ]
       setup({
@@ -259,9 +260,14 @@ describe('progressive Overview', () => {
       })
       await screen.findByTestId(`sales-${KAL}`)
       if (count) {
-        expect(
-          await screen.findByTestId('overview-attention-delivery-needs-you'),
-        ).toHaveTextContent(`${count} delivery ${count === 1 ? 'issue' : 'issues'}`)
+        // The row names the first problem at the high level and counts the rest,
+        // while the badge keeps the whole count (attention-alerts-say-what-and-how-urgent).
+        const row = await screen.findByTestId('overview-attention-delivery-needs-you')
+        expect(row).toHaveAttribute('data-level', 'high')
+        expect(within(row).getByTestId('attention-text')).toHaveTextContent('Zomato signed out')
+        if (count > 1)
+          expect(within(row).getByTestId('attention-more')).toHaveTextContent(`+${count - 1}`)
+        else expect(within(row).queryByTestId('attention-more')).toBeNull()
         expect(screen.getByTestId('nav-badge-delivery-needs-you')).toHaveTextContent(String(count))
         expect(screen.getByTestId('needs-attention')).toBeVisible()
         resolved = true
@@ -354,9 +360,10 @@ describe('progressive Overview', () => {
 
   it('groups three blocked integrations into one Delivery row and badge', async () => {
     const base = createMockAdapters('super_admin')
+    const lapsed = [{ kind: 'signed-out' as const, since: null }]
     const countNeedsOwner = async () => [
-      { outletId: KAL, needing: 1, integrationIssue: true },
-      { outletId: KPA, needing: 1, integrationIssue: true },
+      { outletId: KAL, needing: 1, integrationIssue: true, reasons: lapsed },
+      { outletId: KPA, needing: 1, integrationIssue: true, reasons: lapsed },
     ]
     setup({
       ...base,
@@ -374,9 +381,10 @@ describe('progressive Overview', () => {
       },
       swiggySync: { ...base.swiggySync, countNeedsOwner },
     })
-    expect(await screen.findByTestId('overview-attention-delivery-needs-you')).toHaveTextContent(
-      '3 delivery issues',
-    )
+    // One alert per integration, however many outlets carry it: Zomato, then +2.
+    const row = await screen.findByTestId('overview-attention-delivery-needs-you')
+    expect(within(row).getByTestId('attention-text')).toHaveTextContent(/^Zomato signed out$/)
+    expect(within(row).getByTestId('attention-more')).toHaveTextContent('+2')
     expect(await screen.findByTestId('nav-badge-delivery-needs-you')).toHaveTextContent('3')
     expect(screen.getAllByTestId('overview-attention-delivery-needs-you')).toHaveLength(1)
   })

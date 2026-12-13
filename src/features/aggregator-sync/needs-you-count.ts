@@ -1,5 +1,10 @@
 import { useCallback } from 'react'
-import { deliveryAttentionTotal, integrationNeedsAttention } from '@/domain/delivery-attention'
+import {
+  deliveryAttentionTotal,
+  integrationReason,
+  type DeliveryReason,
+  type IntegrationReason,
+} from '@/domain/delivery-attention'
 
 import { useAdapters } from '@/data-access'
 import type {
@@ -10,11 +15,14 @@ import type {
 import { useChangeGate } from '@/change-gates/context'
 import { useSharedRead, type Attention } from '@/features/attention/attention'
 
+import { deliveryAlerts } from './delivery-alerts'
+
 /** One outlet's waiting work, as the badge and the page both count it. */
 export type ChannelNeedsYouCounts = readonly {
   outletId: string
   needing: number
   integrationIssue?: boolean
+  reasons?: readonly DeliveryReason[]
 }[]
 
 const hyperKeys = new WeakMap<AggregatorSyncAdapter, object>()
@@ -106,26 +114,42 @@ export function useSwiggyAttention(): Attention | null {
  * a wrong number on a badge is worse than no badge: it would settle to a
  * different value a moment later with nothing to say it had.
  */
-export function useHyperpureAttention(): number | null {
+/**
+ * Why Hyperpure wants the owner, or null when it does not; `undefined` until it
+ * has been read. One read serves the count and the words.
+ */
+function useHyperpureReason(): IntegrationReason | null | undefined {
   const { aggregatorSync } = useAdapters()
   const hyperKey = hyperKeyFor(aggregatorSync)
   const readHyper = useCallback(
-    async () => Number(integrationNeedsAttention(await aggregatorSync.getHyperpureHealth())),
+    async () => ({ reason: integrationReason(await aggregatorSync.getHyperpureHealth()) }),
     [aggregatorSync],
   )
-  return useSharedRead(hyperKey, readHyper).value
+  const value = useSharedRead(hyperKey, readHyper).value
+  return value === null ? undefined : value.reason
+}
+
+export function useHyperpureAttention(): number | null {
+  const reason = useHyperpureReason()
+  return reason === undefined ? null : Number(reason !== null)
 }
 
 export function useDeliveryAttention(): Attention | null {
-  const hyper = useHyperpureAttention()
-  const zomato = useZomatoAttention()
-  const swiggy = useSwiggyAttention()
-  if (zomato === null || swiggy === null || hyper === null) return null
-  const total = zomato.count + swiggy.count + hyper
+  const hyper = useHyperpureReason()
+  const zomato = useNeedsYouCounts()
+  const swiggy = useSwiggyNeedsYouCounts()
+  if (zomato === null || swiggy === null || hyper === undefined) return null
+  const total =
+    deliveryAttentionTotal(zomato) + deliveryAttentionTotal(swiggy) + Number(hyper !== null)
   return {
     count: total,
     label: zomatoAttentionLabel(total),
-    summaryLabel: `${total} delivery ${total === 1 ? 'issue' : 'issues'}`,
+    // Which, and how urgent (attention-alerts-say-what-and-how-urgent, design D4).
+    alerts: deliveryAlerts([
+      { channel: 'Zomato', reasons: zomato.map((outlet) => outlet.reasons ?? []) },
+      { channel: 'Swiggy', reasons: swiggy.map((outlet) => outlet.reasons ?? []) },
+      { channel: 'Hyperpure', reasons: hyper === null ? [] : [[{ kind: hyper, since: null }]] },
+    ]),
   }
 }
 

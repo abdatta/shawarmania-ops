@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 
 import { FOREGROUND_REREAD_AFTER_MS, olderThan } from '@/lib/freshness'
-import type { AttentionTone } from './tone'
+import type { AttentionAlert } from './alerts'
 
 /**
  * The attention mechanism: how a surface tells the rest of the app that
@@ -30,20 +30,18 @@ export interface Attention {
    * counted and could not write it honestly (design D2).
    */
   label: string
-  /** Concise page summary; otherwise the page name and label are used. */
-  summaryLabel?: string
+  /**
+   * What Overview's Needs attention row says, each alert in one line with its
+   * level, most urgent first (attention-alerts-say-what-and-how-urgent). Left
+   * out, the row reads the entry's label and `label` at the routine level.
+   */
+  alerts?: readonly AttentionAlert[]
   /**
    * Where Needs attention opens, when it is not the entry's own page: a tab
    * under it, as fixed costs are the Fixed tab of Expenses. Relative to the
    * role's prefix, like a surface's path.
    */
   path?: string
-  /**
-   * How loudly the row reads in Needs attention: plain, `warning` (amber) or
-   * `late` (the app's orange). Only money owed uses it (owner, 2026-10-20): an alert that
-   * looks like every other is one a manager learns to scroll past.
-   */
-  tone?: AttentionTone
 }
 
 /** A hook a surface offers so the shell can badge it without knowing why. */

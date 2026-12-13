@@ -51,7 +51,7 @@ export interface SignInDue {
 }
 
 /** The calendar date an instant falls on in Asia/Kolkata, as YYYY-MM-DD. */
-function kolkataDate(instant: number): string {
+export function kolkataDate(instant: number): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: OUTLET_TIME_ZONE,
     year: 'numeric',
@@ -61,7 +61,7 @@ function kolkataDate(instant: number): string {
 }
 
 /** Calendar days from one YYYY-MM-DD to another. */
-function daysBetween(from: string, to: string): number {
+export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS)
 }
 

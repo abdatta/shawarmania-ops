@@ -14,6 +14,7 @@ import type {
   SyncStateKind,
 } from '@/domain'
 import { instantOnBusinessDay, resolveBusinessDate } from '@/domain'
+import type { DeliveryReason } from '@/domain/delivery-attention'
 import type { PositionReading } from '@/lib/geolocation'
 
 import type { BillingCommand } from '../../shared/billing-command'
@@ -3957,9 +3958,15 @@ export interface AggregatorSyncAdapter {
    *
    * Tenancy comes from the policies, as it does for every other count.
    */
-  countNeedsOwner(
-    options?: AggregatorReadOptions,
-  ): Promise<readonly { outletId: string; needing: number; integrationIssue?: boolean }[]>
+  countNeedsOwner(options?: AggregatorReadOptions): Promise<
+    readonly {
+      outletId: string
+      needing: number
+      integrationIssue?: boolean
+      /** Why, from the same reads: what Overview's alert says (design D4). */
+      reasons?: readonly DeliveryReason[]
+    }[]
+  >
   /**
    * Start a run now.
    *

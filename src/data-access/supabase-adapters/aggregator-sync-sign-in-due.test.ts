@@ -139,33 +139,33 @@ describeChangeGate('zomato-sign-in-due', (on) => {
     const { zomato } = clientFor({ signedInDaysAgo: 28 })
     const counts = await zomato.countNeedsOwner(options)
 
-    expect(counts).toEqual([{ outletId: 'o-1', needing: on ? 1 : 0, integrationIssue: on }])
+    expect(counts).toMatchObject([{ outletId: 'o-1', needing: on ? 1 : 0, integrationIssue: on }])
   })
 
   it('counts nothing with more than five days left', async () => {
     const { zomato } = clientFor({ signedInDaysAgo: 20 })
-    expect(await zomato.countNeedsOwner(options)).toEqual([
+    expect(await zomato.countNeedsOwner(options)).toMatchObject([
       { outletId: 'o-1', needing: 0, integrationIssue: false },
     ])
   })
 
   it('adds the sign-in to other waiting work', async () => {
     const { zomato } = clientFor({ signedInDaysAgo: 28, disputed: 1 })
-    expect(await zomato.countNeedsOwner(options)).toEqual([
+    expect(await zomato.countNeedsOwner(options)).toMatchObject([
       { outletId: 'o-1', needing: on ? 2 : 1, integrationIssue: on },
     ])
   })
 
   it('counts a lapsed Zomato once, due or not', async () => {
     const { zomato } = clientFor({ signedInDaysAgo: 29, lastOutcome: 'session_lapsed' })
-    expect(await zomato.countNeedsOwner(options)).toEqual([
+    expect(await zomato.countNeedsOwner(options)).toMatchObject([
       { outletId: 'o-1', needing: 1, integrationIssue: true },
     ])
   })
 
   it('never makes Swiggy due, and Swiggy keeps reading v2', async () => {
     const { swiggy, rpc } = clientFor({ signedInDaysAgo: 28 })
-    expect(await swiggy.countNeedsOwner(options)).toEqual([
+    expect(await swiggy.countNeedsOwner(options)).toMatchObject([
       { outletId: 'o-1', needing: 0, integrationIssue: false },
     ])
     expect(rpc.mock.calls.every(([name]) => name === 'aggregator_credential_health_v2')).toBe(true)
@@ -194,4 +194,22 @@ it('sends early only for Sign in again, and every other reconnect as before', as
   expect(invoke).toHaveBeenLastCalledWith('request-aggregator-sync', {
     body: { outlet_id: 'o-1', channel: 'zomato', mode: 'reconnect' },
   })
+})
+
+/** The count says why, from the reads it already makes (attention-alerts-say-what-and-how-urgent, D4). */
+it('carries why each outlet is counted', async () => {
+  const lapsed = clientFor({ signedInDaysAgo: 29, lastOutcome: 'session_lapsed', disputed: 1 })
+  const [entry] = await lapsed.zomato.countNeedsOwner()
+  expect(entry?.reasons).toEqual([
+    { kind: 'signed-out', since: null },
+    { kind: 'week-disputed', count: 1 },
+  ])
+
+  const due = clientFor({ signedInDaysAgo: 28 })
+  const [dueEntry] = await due.zomato.countNeedsOwner({ signInDue: true })
+  expect(dueEntry?.reasons).toEqual([{ kind: 'sign-in-due', daysLeft: 2 }])
+
+  // Nothing to say when nothing is counted, and no reason for the sign-in without the gate.
+  const [quiet] = await clientFor({ signedInDaysAgo: 28 }).zomato.countNeedsOwner()
+  expect(quiet).toEqual({ outletId: 'o-1', needing: 0, integrationIssue: false, reasons: [] })
 })

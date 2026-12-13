@@ -5,7 +5,7 @@ import type { FixedCostsUnpaid } from '@/data-access/fixed-costs'
 import { useSharedRead, type Attention } from '@/features/attention/attention'
 
 import { FIXED_COSTS_PATH, useFixedTabAvailable } from './use-fixed-tab'
-import { overdueTone, overdueWords } from './words'
+import { overdueAlert, overdueWords } from './words'
 
 const NOTHING: FixedCostsUnpaid = { count: 0, months: [], paise: 0, categories: {}, today: null }
 
@@ -28,13 +28,11 @@ export function useFixedCostsUnpaidAttention(): Attention | null {
   )
   const { value } = useSharedRead(fixedCosts, read)
   if (value === null) return null
-  const words = overdueWords(value)
   return {
     count: value.count,
-    label: words,
-    // Money first (owner, 2026-10-20): *₹27,300 overdue · 3 salaries, 1 rent · from September*.
-    summaryLabel: words,
+    // The spoken label keeps the months: *₹27,300 overdue · 3 salaries, 1 rent · from September*.
+    label: overdueWords(value),
+    alerts: [overdueAlert(value)],
     path: FIXED_COSTS_PATH,
-    tone: overdueTone(value),
   }
 }

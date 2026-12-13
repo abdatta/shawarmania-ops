@@ -10,7 +10,7 @@ import { OUTLET_KALYANI, PASSWORD, SUPABASE_URL, serviceRoleKey } from './tills'
  * The local stack has no aggregator data, so the spec sets up a configured,
  * reading Zomato at Kalyani whose last accepted code is 28 days old, with
  * Hyperpure signed in beside it, and removes all of it afterwards. Then, as
- * the owner: Overview counts one delivery issue, the Delivery entry shows 1,
+ * the owner: Overview says the sign-in ends soon, the Delivery entry shows 1,
  * and the Zomato page offers Sign in again with two days left. A fresh
  * sign-in clears all three.
  *
@@ -108,15 +108,16 @@ test.describe('a Zomato sign-in coming due', () => {
   test.afterEach(async ({ request }) => tearDown(request))
 
   test(
-    'is one delivery issue on Overview and Delivery, and a card on the Zomato page',
+    'is one amber alert on Overview, one on Delivery, and a card on the Zomato page',
     { tag: '@cg-on:zomato-sign-in-due' },
     async ({ page, request }) => {
       await signIn(page)
 
       await page.goto('owner')
-      await expect(page.getByTestId('overview-attention-delivery-needs-you')).toHaveText(
-        /1 delivery issue/,
-      )
+      // What, and how soon, at the medium level (attention-alerts-say-what-and-how-urgent).
+      const row = page.getByTestId('overview-attention-delivery-needs-you')
+      await expect(row.getByTestId('attention-text')).toHaveText('Zomato sign-in ends in 2 days')
+      await expect(row).toHaveAttribute('data-level', 'medium')
 
       await page.goto('owner/ledger/delivery/zomato')
       await chooseKalyani(page)

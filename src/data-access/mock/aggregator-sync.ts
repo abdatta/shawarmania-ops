@@ -1,4 +1,9 @@
-import { integrationNeedsAttention } from '@/domain/delivery-attention'
+import {
+  integrationNeedsAttention,
+  integrationReason,
+  lapsedSince,
+  type DeliveryReason,
+} from '@/domain/delivery-attention'
 import type { SignInStage } from '@/domain/sign-in-progress'
 import type {
   AggregatorSyncAdapter,
@@ -418,21 +423,31 @@ export function createMockAggregatorSyncAdapter(
 
     async countNeedsOwner() {
       refuse()
-      return [...states.entries()].map(([outletId, state]) => ({
-        outletId,
-        // The same rule the surface groups by. A count of something other than
-        // what the page lists is worse than no count: it sends somebody looking
-        // for work that is not there, or hides work that is.
-        integrationIssue: integrationNeedsAttention(state.health),
-        needing:
-          Number(integrationNeedsAttention(state.health)) +
-          state.events.filter(
-            (row) =>
-              row.resolvedAt === null &&
-              (row.event.kind === 'week-disputed' ||
-                row.event.kind === 'possible-duplicate-expense'),
-          ).length,
-      }))
+      return [...states.entries()].map(([outletId, state]) => {
+        const open = state.events.filter((row) => row.resolvedAt === null)
+        const disputed = open.filter((row) => row.event.kind === 'week-disputed').length
+        const duplicates = open.filter(
+          (row) => row.event.kind === 'possible-duplicate-expense',
+        ).length
+        const reason = integrationReason(state.health)
+        const reasons: DeliveryReason[] = []
+        if (reason !== null)
+          reasons.push({
+            kind: reason,
+            since: reason === 'signed-out' ? lapsedSince(state.events) : null,
+          })
+        if (disputed > 0) reasons.push({ kind: 'week-disputed', count: disputed })
+        if (duplicates > 0) reasons.push({ kind: 'possible-duplicate', count: duplicates })
+        return {
+          outletId,
+          // The same rule the surface groups by. A count of something other than
+          // what the page lists is worse than no count: it sends somebody looking
+          // for work that is not there, or hides work that is.
+          integrationIssue: integrationNeedsAttention(state.health),
+          needing: Number(integrationNeedsAttention(state.health)) + disputed + duplicates,
+          reasons,
+        }
+      })
     },
 
     async requestRun(outletId) {
