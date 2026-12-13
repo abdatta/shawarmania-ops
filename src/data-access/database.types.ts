@@ -5771,6 +5771,20 @@ export type Database = {
           session_expires_at: string
         }[]
       }
+      aggregator_credential_health_v3: {
+        Args: { p_channel: string }
+        Returns: {
+          awaiting_code_attempts: number
+          awaiting_code_expires_at: string
+          awaiting_code_since: string
+          has_login_identifier: boolean
+          has_session: boolean
+          last_signed_in_at: string
+          login_stage: string
+          login_stage_at: string
+          session_expires_at: string
+        }[]
+      }
       app_account_active: { Args: never; Returns: boolean }
       app_account_email_valid: { Args: { input: string }; Returns: boolean }
       app_acts_as: {

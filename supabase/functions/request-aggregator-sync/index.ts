@@ -2,7 +2,7 @@ import { callerFrom, isOwner, serviceClient } from '../_shared/authority.ts'
 import { json, preflight, readJson, str } from '../_shared/http.ts'
 import { probeChannel } from '../_shared/aggregator-probe.ts'
 import { enabledRestaurantMappings } from '../_shared/restaurant-mappings.ts'
-import { decideRung } from '../_shared/reconnect-ladder.ts'
+import { decideRung, decideRungEarly } from '../_shared/reconnect-ladder.ts'
 import { recordLoginStage } from '../_shared/login-stage.ts'
 import {
   readSyncMode,
@@ -35,7 +35,17 @@ import {
  *  3. **A repeatedly tapped button cannot start six readers**: a dispatch is
  *     refused while a run for that outlet is open or moments old.
  *  4. **One door, so one rate limit.**
+ *
+ * **An early Zomato sign-in** (#88) is the one reconnect that is not a repair:
+ * the owner renews a sign-in nearing its thirty-day end, so after the probe it
+ * is always the full sign-in, never "still signed in". It is refused, before
+ * anything is probed or dispatched, while the `zomato-sign-in-due` gate is off,
+ * and for any channel or mode but a Zomato reconnect. A request without `early`
+ * takes the ladder exactly as before.
  */
+
+/** The change gate an early sign-in waits on, read with the service role. */
+const SIGN_IN_DUE_GATE = 'zomato-sign-in-due'
 
 /**
  * How recently is too recently. Ninety seconds refuses the double tap and the
@@ -100,6 +110,20 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   if (channel !== 'zomato' && channel !== 'hyperpure' && channel !== 'swiggy') {
     return json({ error: 'unknown_channel', channel }, 400)
+  }
+
+  const early = body['early'] === true
+  if (early) {
+    if (mode !== 'reconnect' || channel !== 'zomato') {
+      return json({ error: 'early_not_supported' }, 400)
+    }
+    // A read that fails is off, and off is the behaviour as it was: no early
+    // sign-in. Refused before any probe, so the gate off costs nothing.
+    const { data: gateOn, error: gateError } = await service.rpc('app_change_gate', {
+      p_key: SIGN_IN_DUE_GATE,
+    })
+    if (gateError) console.error('could not read the sign-in-due gate', { code: gateError.code })
+    if (gateError || gateOn !== true) return json({ error: 'early_not_enabled' }, 400)
   }
 
   // The configured-outlet guard applies where it ever made sense: a restaurant
@@ -189,7 +213,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       probeChannel('zomato'),
       probeChannel('hyperpure'),
     ])
-    rung = decideRung(parentProbe, childProbe)
+    rung = early ? decideRungEarly(parentProbe, childProbe) : decideRung(parentProbe, childProbe)
   }
 
   if (rung === 'probe_failed') return json({ error: 'probe_failed' }, 503)

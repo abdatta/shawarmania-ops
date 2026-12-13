@@ -115,6 +115,22 @@ export const CHANGE_GATES = {
     roundTrip:
       'none: the on path persists nothing; breaks are written by Reactivate whatever the gate, and the off path never reads them',
   },
+
+  /**
+   * Five days before Zomato's thirty-day sign-in ends, Zomato counts as one
+   * delivery issue on Delivery and Overview, and the Zomato page offers Sign in
+   * again, a full sign-in on a session that still answers
+   * (zomato-sign-in-is-renewed-before-it-ends, design D1–D5). Off, nothing shows
+   * until the sign-in has lapsed, and an early sign-in is refused.
+   */
+  'zomato-sign-in-due': {
+    kind: 'change',
+    code: 'SD',
+    change: 'zomato-sign-in-is-renewed-before-it-ends',
+    retireBy: '2027-03-31',
+    roundTrip:
+      "none: the on path persists only a real sign-in, stored exactly as the off path's Reconnect stores one",
+  },
 } as const satisfies Record<string, ChangeGateDeclaration>
 
 export type ChangeGateKey = keyof typeof CHANGE_GATES

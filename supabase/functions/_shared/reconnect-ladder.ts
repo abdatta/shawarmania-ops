@@ -32,3 +32,21 @@ export function decideRung(zomato: ProbeLike, hyperpure: ProbeLike): Rung {
   if (!zomato.alive) return 'full_login'
   return hyperpure.alive ? 'still_signed_in' : 'capture_only'
 }
+
+/**
+ * The rung for an early Zomato sign-in (#88, design D5).
+ *
+ * Not a repair: the owner is renewing a sign-in that is about to reach its
+ * thirty-day end, so "still signed in" and "capture-only" are the wrong
+ * answers. It still refuses on a probe that could not tell, for the same reason
+ * `decideRung` does: an unknown must not spend the owner's code on a network
+ * hiccup. Otherwise it is always the full sign-in, which recaptures Hyperpure
+ * in the same pass. Kept beside `decideRung`, which it leaves untouched.
+ */
+export function decideRungEarly(
+  zomato: ProbeLike,
+  hyperpure: ProbeLike,
+): Extract<Rung, 'full_login' | 'probe_failed'> {
+  if (zomato.alive === null || hyperpure.alive === null) return 'probe_failed'
+  return 'full_login'
+}

@@ -71,6 +71,14 @@ const WORDS: Record<
       'By staff offers everybody with a live staff assignment whatever the month, its arrows move a month at a time, and a reactivation turns the break into ordinary days.',
     changeNumber: null,
   },
+
+  'zomato-sign-in-due': {
+    title: 'Zomato sign-in due',
+    onMeans:
+      "Five days before Zomato's monthly sign-in runs out, Delivery and Overview count it as one issue and the Zomato page offers Sign in again.",
+    offMeans: "Zomato's sign-in shows nothing until it has run out, and then asks for Reconnect.",
+    changeNumber: 88,
+  },
 }
 
 /**

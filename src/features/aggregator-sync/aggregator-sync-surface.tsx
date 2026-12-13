@@ -14,6 +14,8 @@ import type {
 
 import { readingWorked } from '@/domain/delivery-attention'
 import { readSignIn, type SignInView } from '@/domain/sign-in-progress'
+import { signInDue, signInDueTitle } from '@/domain/zomato-sign-in'
+import { useChangeGate } from '@/change-gates/context'
 import { attentionChanged } from '@/features/attention/attention'
 import { cn } from '@/lib/cn'
 import { RUNNING_SYNC_CHECK_MS } from '@/lib/freshness'
@@ -175,6 +177,9 @@ export function AggregatorSyncSurface({
 }) {
   const adapter = config.adapter
   const { pathname } = useLocation()
+  // #88: a Zomato sign-in in its last five days asks to be renewed. Off, the
+  // health read and every card below are exactly as before the change.
+  const signInDueOn = useChangeGate('zomato-sign-in-due')
 
   // Each chip carries its own outlet's waiting work, from the same read the tab
   // badge uses. Without it the tab says three, the page shows one, and the other
@@ -243,7 +248,7 @@ export function AggregatorSyncSurface({
   const refresh = useCallback(() => {
     if (!outletId) return Promise.resolve()
     return Promise.all([
-      adapter.getHealth(outletId),
+      signInDueOn ? adapter.getHealth(outletId, { signInDue: true }) : adapter.getHealth(outletId),
       adapter.listEvents(outletId),
       // Account-level Hyperpure health exists for the Zomato variant alone; the
       // Swiggy surface never reads another channel's state at all.
@@ -274,7 +279,7 @@ export function AggregatorSyncSurface({
       .catch(() => {
         setError('Could not read the sync. Try again in a moment.')
       })
-  }, [adapter, config.showsHyperpure, outletId])
+  }, [adapter, config.showsHyperpure, outletId, signInDueOn])
 
   useEffect(() => {
     void refresh()
@@ -542,7 +547,26 @@ export function AggregatorSyncSurface({
     hyperpure !== null &&
     (!hyperpure.hasSession || hyperpure.lastOutcome === 'session_lapsed') &&
     !hyperpure.running
-  const reconnectCopy = reconnectCardCopy(config, channelLapsed, hyperpureLapsed, halfFailure) // The card carries the action, so the event row that would duplicate it steps
+  const reconnectCopy = reconnectCardCopy(config, channelLapsed, hyperpureLapsed, halfFailure)
+  /*
+   * A Zomato sign-in in its last five days (#88, design D5). Only while nothing
+   * is signed out (a lapse has its own card, which always wins) and no sign-in
+   * is on screen (its stages, or its quiet or stopped card with Reconnect, say
+   * what is happening). The badge counts the same thing from the same rule.
+   */
+  const due =
+    signInDueOn && reconnectCopy === null && !showsSignIn && health !== null
+      ? signInDue({ ...health, channel: config.channel }, now)
+      : null
+  const dueCopy = due
+    ? {
+        title: signInDueTitle(due.daysLeft),
+        body: 'Sign in now and the reads carry on.',
+        action: 'Sign in again',
+        testId: 'sign-in-due-zomato',
+      }
+    : null
+  // The card carries the action, so the event row that would duplicate it steps
   // aside while the card is up; it resolves itself once the sign-in lands.
   // So does a sign-in on screen (#46): live, it is the repair under way; done,
   // the lapse it answers is over even though no read has said so yet.
@@ -647,7 +671,10 @@ export function AggregatorSyncSurface({
 
             {signIn.kind === 'done' && <SignedBackIn config={config} reading={health.running} />}
 
-            {(reconnectCopy !== null || showsSignIn || actionableCovered.length > 0) && (
+            {(reconnectCopy !== null ||
+              dueCopy !== null ||
+              showsSignIn ||
+              actionableCovered.length > 0) && (
               <section className="space-y-2">
                 <h2 className="text-xs font-medium uppercase tracking-wide text-content-muted">
                   Needs you
@@ -671,10 +698,14 @@ export function AggregatorSyncSurface({
                     onSubmitCode={submitCode}
                     onReconnect={onReconnect}
                   />
-                ) : (
-                  reconnectCopy !== null &&
+                ) : reconnectCopy !== null ? (
                   signIn.kind !== 'live' && (
                     <ReconnectCard copy={reconnectCopy} busy={acting} onReconnect={onReconnect} />
+                  )
+                ) : (
+                  dueCopy !== null &&
+                  signIn.kind !== 'live' && (
+                    <ReconnectCard copy={dueCopy} busy={acting} onReconnect={onSignInAgain} />
                   )
                 )}
                 {actionableCovered.map((row) => (
@@ -778,6 +809,28 @@ export function AggregatorSyncSurface({
         // A quiet or stopped sign-in offers Reconnect even where no lapsed card
         // would, so it falls back to this page's own channel.
         .requestReconnect(outletId!, reconnectCopy?.channel ?? config.channel)
+        .then((result) => {
+          if (result.outcome === 'dispatched') {
+            reconnectAskedAtRef.current = Date.now()
+            setHalfFailure(false)
+          }
+        })
+        .then(() => undefined),
+    ).finally(() => setStartingSignIn(false))
+  }
+
+  /**
+   * Sign in again (#88): the full Zomato sign-in on a session that still
+   * answers, so a new thirty days starts before the old one ends. The server
+   * still probes and refuses it while the gate is off; everything after the
+   * dispatch (the stages, the code field, the Hyperpure hop, the read on Done)
+   * is the same path a Reconnect after a lapse takes.
+   */
+  function onSignInAgain() {
+    setStartingSignIn(true)
+    void act(() =>
+      adapter
+        .requestReconnect(outletId!, 'zomato', { early: true })
         .then((result) => {
           if (result.outcome === 'dispatched') {
             reconnectAskedAtRef.current = Date.now()

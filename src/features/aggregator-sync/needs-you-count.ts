@@ -2,7 +2,12 @@ import { useCallback } from 'react'
 import { deliveryAttentionTotal, integrationNeedsAttention } from '@/domain/delivery-attention'
 
 import { useAdapters } from '@/data-access'
-import type { AggregatorSyncAdapter, AggregatorSyncEventRow } from '@/data-access/adapters'
+import type {
+  AggregatorReadOptions,
+  AggregatorSyncAdapter,
+  AggregatorSyncEventRow,
+} from '@/data-access/adapters'
+import { useChangeGate } from '@/change-gates/context'
 import { useSharedRead, type Attention } from '@/features/attention/attention'
 
 /** One outlet's waiting work, as the badge and the page both count it. */
@@ -42,15 +47,30 @@ function hyperKeyFor(adapter: AggregatorSyncAdapter): object {
  * neither cache nor key is shared. Resolving Zomato's work can never move
  * Swiggy's number, and vice versa.
  */
-function useChannelNeedsYouCounts(adapter: AggregatorSyncAdapter): ChannelNeedsYouCounts | null {
-  const read = useCallback(() => adapter.countNeedsOwner(), [adapter])
+function useChannelNeedsYouCounts(
+  adapter: AggregatorSyncAdapter,
+  options: AggregatorReadOptions = {},
+): ChannelNeedsYouCounts | null {
+  const signInDue = options.signInDue === true
+  const read = useCallback(
+    // The off path calls with no argument at all, exactly as before #88.
+    () => (signInDue ? adapter.countNeedsOwner({ signInDue }) : adapter.countNeedsOwner()),
+    [adapter, signInDue],
+  )
   const { value } = useSharedRead(adapter, read)
   return value
 }
 
+/**
+ * Zomato's counts. With `zomato-sign-in-due` on, a sign-in in its last five
+ * days is Zomato's integration issue too (#88, design D4), so it reaches the
+ * Delivery entry, the Zomato segment, the outlet chips and Overview's delivery
+ * row through this one read, the same way a lapse does.
+ */
 export function useNeedsYouCounts(): ChannelNeedsYouCounts | null {
   const { aggregatorSync } = useAdapters()
-  return useChannelNeedsYouCounts(aggregatorSync)
+  const signInDue = useChangeGate('zomato-sign-in-due')
+  return useChannelNeedsYouCounts(aggregatorSync, { signInDue })
 }
 
 export function useSwiggyNeedsYouCounts(): ChannelNeedsYouCounts | null {

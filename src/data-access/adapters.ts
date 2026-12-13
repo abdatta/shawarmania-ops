@@ -3839,6 +3839,12 @@ export interface AggregatorSyncHealth {
   signIn: SignInRecord | null
   /** Whether the configured channel still has captured session material, never the material itself. */
   hasSession: boolean
+  /**
+   * When the channel's latest sign-in had its code accepted (#88, design D1), or
+   * null/absent when unknown. Read only when `getHealth` is asked for it (the
+   * `zomato-sign-in-due` gate on); absent on the off path, so nothing comes due.
+   */
+  signedInAt?: string | null
   /** Null until an outlet is switched on; the surface says so rather than showing nil. */
   syncedFrom: string | null
   /**
@@ -3900,8 +3906,18 @@ export interface HyperpureHealth {
  */
 export type ReconnectResult = { outcome: 'dispatched' | 'still_signed_in' }
 
+/**
+ * What a health read or a count is asked to include. `signInDue` is the
+ * `zomato-sign-in-due` gate (#88): on, the read carries the last sign-in date
+ * and a sign-in in its last five days counts as Zomato's integration issue;
+ * off, both read exactly as before the change.
+ */
+export interface AggregatorReadOptions {
+  signInDue?: boolean
+}
+
 export interface AggregatorSyncAdapter {
-  getHealth(outletId: string): Promise<AggregatorSyncHealth>
+  getHealth(outletId: string, options?: AggregatorReadOptions): Promise<AggregatorSyncHealth>
   /**
    * Hyperpure's health, account-level (no outlet). Null-ish fields until the first
    * read runs; the surface shows a read-only line, since reconnect is Zomato's.
@@ -3941,9 +3957,9 @@ export interface AggregatorSyncAdapter {
    *
    * Tenancy comes from the policies, as it does for every other count.
    */
-  countNeedsOwner(): Promise<
-    readonly { outletId: string; needing: number; integrationIssue?: boolean }[]
-  >
+  countNeedsOwner(
+    options?: AggregatorReadOptions,
+  ): Promise<readonly { outletId: string; needing: number; integrationIssue?: boolean }[]>
   /**
    * Start a run now.
    *
@@ -3965,6 +3981,12 @@ export interface AggregatorSyncAdapter {
   requestReconnect(
     outletId: string,
     channel?: 'zomato' | 'swiggy' | 'hyperpure',
+    /**
+     * `early`: a Zomato sign-in coming due (#88). The server still probes, but
+     * runs the full sign-in even when Zomato answers, and refuses it while the
+     * `zomato-sign-in-due` gate is off. Only the due card passes it.
+     */
+    options?: { early?: boolean },
   ): Promise<ReconnectResult>
   /**
    * The code the owner read off their own phone.

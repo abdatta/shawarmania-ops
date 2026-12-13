@@ -3,8 +3,10 @@ import { integrationNeedsAttention, READING_WORKED } from '@/domain/delivery-att
 import { formatBusinessDate } from '@/domain/datetime'
 import { formatPaise } from '@/domain/money'
 import { isSignInStage } from '@/domain/sign-in-progress'
+import { signInDue } from '@/domain/zomato-sign-in'
 
 import type {
+  AggregatorReadOptions,
   AggregatorRunOutcome,
   AggregatorSyncAdapter,
   AggregatorSyncEvent,
@@ -131,7 +133,13 @@ export function createSupabaseAggregatorSyncAdapter(
     }
   }
 
-  async function health(outletId: string): Promise<AggregatorSyncHealth> {
+  async function health(
+    outletId: string,
+    options: AggregatorReadOptions = {},
+  ): Promise<AggregatorSyncHealth> {
+    // v3 only when asked (the zomato-sign-in-due gate, #88): the same one call as
+    // v2, plus the last accepted sign-in. Off, the read is v2 exactly as before.
+    const withSignedIn = options.signInDue === true && channel === 'zomato'
     const [run, configured, credential] = await Promise.all([
       client
         .from('aggregator_sync_runs')
@@ -153,7 +161,9 @@ export function createSupabaseAggregatorSyncAdapter(
       // Owner-only, and it answers with dates and booleans: whether a session exists,
       // when it dies, and whether a code is being waited for — and, from v2 (#46),
       // the one word saying where a sign-in has got to. Never the session.
-      client.rpc('aggregator_credential_health_v2', { p_channel: channel }).maybeSingle(),
+      withSignedIn
+        ? client.rpc('aggregator_credential_health_v3', { p_channel: channel }).maybeSingle()
+        : client.rpc('aggregator_credential_health_v2', { p_channel: channel }).maybeSingle(),
     ])
 
     const waiting = credential.data?.awaiting_code_since
@@ -182,6 +192,13 @@ export function createSupabaseAggregatorSyncAdapter(
           ? { stage: credential.data.login_stage, at: credential.data.login_stage_at }
           : null,
       hasSession: credential.data?.has_session ?? false,
+      ...(withSignedIn
+        ? {
+            signedInAt:
+              (credential.data as { last_signed_in_at?: string | null } | null)
+                ?.last_signed_in_at ?? null,
+          }
+        : {}),
       syncedFrom: configured.data?.synced_from ?? null,
       readsPerDay: run.data?.reads_per_day ?? null,
     }
@@ -483,7 +500,7 @@ export function createSupabaseAggregatorSyncAdapter(
     listEvents: events,
     listRuns: runs,
 
-    async countNeedsOwner() {
+    async countNeedsOwner(options = {}) {
       /*
        * Counted across every outlet the caller reaches, not the one in view.
        *
@@ -515,8 +532,13 @@ export function createSupabaseAggregatorSyncAdapter(
       // asked for through it rather than reimplemented — one rule, one answer.
       await Promise.all(
         [...counts.keys()].map(async (outletId) => {
-          const [rows, state] = await Promise.all([events(outletId), health(outletId)])
-          if (integrationNeedsAttention(state)) {
+          const [rows, state] = await Promise.all([events(outletId), health(outletId, options)])
+          // A sign-in in its last five days is the same one issue a lapse is (#88,
+          // design D4), and only with the gate on. integrationNeedsAttention is
+          // shared with Swiggy and Hyperpure, so the OR lives here, not in it.
+          const due =
+            options.signInDue === true && signInDue({ ...state, channel }, Date.now()) !== null
+          if (integrationNeedsAttention(state) || due) {
             issues.add(outletId)
             bump(outletId)
           }
@@ -538,14 +560,21 @@ export function createSupabaseAggregatorSyncAdapter(
       await call({ outlet_id: outletId, channel, mode: 'sync' }, 'request-aggregator-sync')
     },
 
-    async requestReconnect(outletId, requestedChannel = channel) {
+    async requestReconnect(outletId, requestedChannel = channel, options = {}) {
       // The body carries the ladder's verdict: `dispatched` (a runner is on it)
       // or `still_signed_in` (the probe found both channels alive). Anything
       // else — already running, not configured, probe failed — is an error the
       // surface reports as its own did-not-go-through, and the next health read
       // shows what is actually true.
       const { data, error } = await client.functions.invoke('request-aggregator-sync', {
-        body: { outlet_id: outletId, channel: requestedChannel, mode: 'reconnect' },
+        body: {
+          outlet_id: outletId,
+          channel: requestedChannel,
+          mode: 'reconnect',
+          // Only a due card's Sign in again sends it, so every other reconnect's
+          // body is byte for byte what it was before #88.
+          ...(options.early === true ? { early: true } : {}),
+        },
       })
       if (error) throw new Error('request-aggregator-sync did not go through')
       const outcome = (data as { outcome?: string } | null)?.outcome
