@@ -1,11 +1,13 @@
 import { Banknote, ChevronDown, MapPinOff, Wallet } from 'lucide-react'
-import { Fragment, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 
 import { ConfirmDialog } from '@/components/layout/confirm-dialog'
 import { EmptyState } from '@/components/layout/empty-state'
 import { FormSheet } from '@/components/layout/form-sheet'
 import { RowActionsMenu } from '@/components/layout/row-actions-menu'
+import { useChangeGate } from '@/change-gates/context'
 import { AddButton } from '@/components/ui/add-button'
+import { AttentionField } from '@/components/ui/attention-field'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/card'
 import { CategoryInput } from '@/components/ui/category-input'
@@ -13,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { LoadingList } from '@/components/ui/loading'
 import { Money } from '@/components/ui/money'
 import { Select } from '@/components/ui/select'
+import { useFieldAttention } from '@/components/ui/use-field-attention'
 import { useAdapters } from '@/data-access'
 import {
   DataActionError,
@@ -156,6 +159,16 @@ export function ExpenseList({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
+  // A refusal points at its field with field-attention on, and reads at the
+  // foot of the sheet as before with it off (a-refused-save-points-at-the-field).
+  const fieldAttention = useChangeGate('field-attention')
+  const attention = useFieldAttention<'amount' | 'category' | 'note' | 'paidWith'>()
+  function refuse(field: 'amount' | 'category' | 'note' | 'paidWith', sentence: string) {
+    if (fieldAttention) attention.flag(field, sentence)
+    else setError(sentence)
+  }
+  const { clear: clearAttention } = attention
+  useEffect(() => clearAttention(), [open, clearAttention])
   const [editing, setEditing] = useState<ExpenseRecord | null>(null)
   /**
    * A fixed-cost payment is changed on its fixed cost's page, where Undo takes
@@ -258,12 +271,13 @@ export function ExpenseList({
 
     const rupees = Number(draft.amount.trim())
     if (draft.amount.trim() === '' || !Number.isFinite(rupees) || rupees <= 0) {
-      setError('An expense needs an amount above zero, as a number of rupees.')
+      refuse('amount', 'An expense needs an amount above zero, as a number of rupees.')
       return
     }
     const category = normalizeCategory(draft.category)
     if (!category) {
-      setError(
+      refuse(
+        'category',
         tiles
           ? 'Choose what the money was spent on.'
           : 'Choose or type what the money was spent on.',
@@ -271,12 +285,12 @@ export function ExpenseList({
       return
     }
     if (asksNote && !draft.note.trim()) {
-      setError('Say what it was for.')
+      refuse('note', 'Say what it was for.')
       return
     }
     const isCash = draft.isCash
     if (isCash === null) {
-      setError('Choose how it was paid.')
+      refuse('paidWith', 'Choose how it was paid.')
       return
     }
 
@@ -798,29 +812,44 @@ export function ExpenseList({
             </>
           ) : (
             <>
-              <Field label="Amount (₹)" id="expense-amount">
-                <Input
-                  id="expense-amount"
-                  required
-                  inputMode="decimal"
-                  value={draft.amount}
-                  placeholder="e.g. 2400"
-                  data-testid="expense-amount"
-                  onChange={(event) => setDraft({ ...draft, amount: event.target.value })}
-                />
-              </Field>
+              <AttentionField
+                attentionRef={attention.register('amount')}
+                message={attention.messageFor('amount')}
+              >
+                <Field label="Amount (₹)" id="expense-amount">
+                  <Input
+                    id="expense-amount"
+                    required
+                    inputMode="decimal"
+                    value={draft.amount}
+                    placeholder="e.g. 2400"
+                    data-testid="expense-amount"
+                    onChange={(event) => {
+                      attention.clear('amount')
+                      setDraft({ ...draft, amount: event.target.value })
+                    }}
+                  />
+                </Field>
+              </AttentionField>
 
               {tiles ? (
-                <div className="space-y-1">
+                <AttentionField
+                  attentionRef={attention.register('category')}
+                  message={attention.messageFor('category')}
+                  className="space-y-1"
+                >
                   <span id="expense-category-label" className="block text-sm font-semibold">
                     Category
                   </span>
                   <CategoryTiles
                     choices={choices ?? []}
                     value={draft.category}
-                    onChange={(category) => setDraft({ ...draft, category })}
+                    onChange={(category) => {
+                      attention.clear('category')
+                      setDraft({ ...draft, category })
+                    }}
                   />
-                </div>
+                </AttentionField>
               ) : choices === null ? (
                 <LoadingList
                   label="categories"
@@ -832,36 +861,50 @@ export function ExpenseList({
               ) : (
                 /* Typed, where the owners' list could not be read: an
                    offline-resumed counter still records what left the drawer. */
-                <Field label="Category" id="expense-category">
-                  <CategoryInput
-                    id="expense-category"
-                    label="Expense category"
-                    value={draft.category}
-                    suggestions={[]}
-                    testId="expense-category"
-                    onChange={(category) => setDraft({ ...draft, category })}
-                  />
-                </Field>
+                <AttentionField
+                  attentionRef={attention.register('category')}
+                  message={attention.messageFor('category')}
+                >
+                  <Field label="Category" id="expense-category">
+                    <CategoryInput
+                      id="expense-category"
+                      label="Expense category"
+                      value={draft.category}
+                      suggestions={[]}
+                      testId="expense-category"
+                      onChange={(category) => {
+                        attention.clear('category')
+                        setDraft({ ...draft, category })
+                      }}
+                    />
+                  </Field>
+                </AttentionField>
               )}
 
               {viewer.mayTouchAnyRow ? (
-                <Field label="Paid with" id="expense-is-cash">
-                  <Select
-                    id="expense-is-cash"
-                    required
-                    value={draft.isCash === null ? '' : draft.isCash ? 'cash' : 'other'}
-                    data-testid="expense-is-cash"
-                    onChange={(event) =>
-                      setDraft({ ...draft, isCash: event.target.value === 'cash' })
-                    }
-                  >
-                    <option value="" disabled>
-                      Choose…
-                    </option>
-                    <option value="cash">Drawer cash</option>
-                    <option value="other">UPI / bank or collected cash</option>
-                  </Select>
-                </Field>
+                <AttentionField
+                  attentionRef={attention.register('paidWith')}
+                  message={attention.messageFor('paidWith')}
+                >
+                  <Field label="Paid with" id="expense-is-cash">
+                    <Select
+                      id="expense-is-cash"
+                      required
+                      value={draft.isCash === null ? '' : draft.isCash ? 'cash' : 'other'}
+                      data-testid="expense-is-cash"
+                      onChange={(event) => {
+                        attention.clear('paidWith')
+                        setDraft({ ...draft, isCash: event.target.value === 'cash' })
+                      }}
+                    >
+                      <option value="" disabled>
+                        Choose…
+                      </option>
+                      <option value="cash">Drawer cash</option>
+                      <option value="other">UPI / bank or collected cash</option>
+                    </Select>
+                  </Field>
+                </AttentionField>
               ) : (
                 <p className="text-xs text-content-muted" data-testid="expense-cash-only">
                   Drawer cash.
@@ -869,19 +912,27 @@ export function ExpenseList({
               )}
 
               {/* A choice that asks (Other) makes the note the question itself. */}
-              <Field
-                label={asksNote ? 'What was it for?' : 'Note (optional)'}
-                id="expense-description"
+              <AttentionField
+                attentionRef={attention.register('note')}
+                message={attention.messageFor('note')}
               >
-                <Input
+                <Field
+                  label={asksNote ? 'What was it for?' : 'Note (optional)'}
                   id="expense-description"
-                  required={asksNote}
-                  value={draft.note}
-                  placeholder={asksNote ? undefined : 'What was it for?'}
-                  data-testid="expense-description"
-                  onChange={(event) => setDraft({ ...draft, note: event.target.value })}
-                />
-              </Field>
+                >
+                  <Input
+                    id="expense-description"
+                    required={asksNote}
+                    value={draft.note}
+                    placeholder={asksNote ? undefined : 'What was it for?'}
+                    data-testid="expense-description"
+                    onChange={(event) => {
+                      attention.clear('note')
+                      setDraft({ ...draft, note: event.target.value })
+                    }}
+                  />
+                </Field>
+              </AttentionField>
             </>
           )}
         </form>

@@ -3,7 +3,10 @@ import { Link, useLocation, useNavigate } from 'react-router'
 
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Card, CardBody, CardTitle } from '@/components/ui/card'
+import { useChangeGate } from '@/change-gates/context'
+import { AttentionField } from '@/components/ui/attention-field'
 import { Input } from '@/components/ui/input'
+import { useFieldAttention } from '@/components/ui/use-field-attention'
 import { signIn, SignInError } from '@/data-access/auth'
 import { validateUsername, usernameErrorMessage } from '../../shared/username'
 
@@ -44,6 +47,12 @@ export function SignIn() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [accepted, setAccepted] = useState(false)
+  // A username the app can tell is malformed is pointed at with field-attention
+  // on, and reads above Sign in as before with it off. A refused password stays
+  // above the button: the server does not say which half was wrong
+  // (a-refused-save-points-at-the-field).
+  const fieldAttention = useChangeGate('field-attention')
+  const attention = useFieldAttention<'identifier'>()
 
   // Shown once, and only until the person starts typing: it explains why they
   // are looking at this screen, and then it stops being the news.
@@ -77,7 +86,8 @@ export function SignIn() {
       : null
     const validation = email ? null : validateUsername(identifier)
     if (validation?.error) {
-      setError(usernameErrorMessage(validation.error))
+      if (fieldAttention) attention.flag('identifier', usernameErrorMessage(validation.error))
+      else setError(usernameErrorMessage(validation.error))
       return
     }
     const submittedIdentifier = email ?? validation!.username
@@ -122,27 +132,35 @@ export function SignIn() {
           )}
 
           <form onSubmit={onSubmit} className="space-y-4" noValidate>
-            <div className="space-y-1">
-              <label htmlFor="signin-username" className="block text-sm font-semibold">
-                Username or email
-              </label>
-              <Input
-                id="signin-username"
-                name="username"
-                type="text"
-                autoComplete="username"
-                autoCapitalize="none"
-                spellCheck={false}
-                required
-                value={identifier}
-                onChange={(event) => setIdentifier(event.target.value)}
-                aria-describedby="signin-username-hint"
-              />
-              <p id="signin-username-hint" className="text-xs text-content-muted">
-                Use the username your manager gave you, without an @ sign. Email also works when one
-                is associated with your account.
-              </p>
-            </div>
+            <AttentionField
+              attentionRef={attention.register('identifier')}
+              message={attention.messageFor('identifier')}
+            >
+              <div className="space-y-1">
+                <label htmlFor="signin-username" className="block text-sm font-semibold">
+                  Username or email
+                </label>
+                <Input
+                  id="signin-username"
+                  name="username"
+                  type="text"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  required
+                  value={identifier}
+                  onChange={(event) => {
+                    attention.clear('identifier')
+                    setIdentifier(event.target.value)
+                  }}
+                  aria-describedby="signin-username-hint"
+                />
+                <p id="signin-username-hint" className="text-xs text-content-muted">
+                  Use the username your manager gave you, without an @ sign. Email also works when
+                  one is associated with your account.
+                </p>
+              </div>
+            </AttentionField>
 
             <div className="space-y-1">
               <label htmlFor="signin-password" className="block text-sm font-semibold">

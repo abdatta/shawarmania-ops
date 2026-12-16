@@ -25,15 +25,17 @@ look the owner chose, and it moves the listed forms from `setError` to
 
 ### D1. One outline, on the box itself
 
-On, `<AttentionField>` draws no layer of its own. It sets `data-invalid` on its
-wrapper, and one rule in `src/index.css` draws the outline on the field's box:
+On, `<AttentionField>` draws no layer of its own. It sets `data-field-attention`
+on its wrapper, and one rule in `src/index.css` draws the outline on the field's
+box. Not `data-invalid`: #79 already sets that while a field is flagged, gate
+or no gate, so a rule keyed on it would change the off look too.
 
 - the wrapper's `input`, `select` and `textarea` (not checkboxes or radios),
   or, where the field marks one, the element carrying `data-attention-box`;
 - `border-color: var(--danger)` plus a 1px `box-shadow` of the same colour,
   which reads as a heavier border without moving anything;
 - the same box with focus keeps that red border as its only ring. The
-  component's own `focus-visible` ring is suppressed under `[data-invalid]`, so
+  component's own `focus-visible` ring is suppressed under `[data-field-attention]`, so
   a flagged box with the cursor in it has one outline, not two.
 
 The flagged control also gets `aria-invalid="true"` and
@@ -48,8 +50,8 @@ Rejected:
 - **A red frame and a red box.** Both outlines at once is the same complaint.
 - **Restyling every `Input` permanently through `aria-invalid` in the
   component.** It would apply wherever any caller sets `aria-invalid`, gated or
-  not. A rule scoped to `[data-invalid]`, which only `<AttentionField>` sets and
-  only with the gate on, cannot reach anything else.
+  not. A rule scoped to `[data-field-attention]`, which only `<AttentionField>`
+  sets and only with the gate on, cannot reach anything else.
 
 ### D2. A group outlines its own box
 
@@ -60,7 +62,9 @@ A field that is not one box marks which element is its box with
   bordered list;
 - **a switch** (Orders and Loyalty settings that need another one on): the
   switch's row card;
-- **the expense category tiles**: each tile, because they have no shared box;
+- **the expense category tiles**: the group, given a border that stays clear
+  until it is refused (the owner chose one border round the group over each
+  tile outlined, 2026-12-16);
 - **a pair of boxes** (Loyalty's earn rate): both boxes, by marking each.
 
 For a group, focus goes to its first choice. `flag` today looks only for

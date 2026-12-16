@@ -11,6 +11,9 @@ import { AddButton } from '@/components/ui/add-button'
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Input } from '@/components/ui/input'
+import { useFieldAttention } from '@/components/ui/use-field-attention'
+import { AttentionField } from '@/components/ui/attention-field'
+import { useChangeGate } from '@/change-gates/context'
 import { Toast, useToast } from '@/components/ui/toast'
 import { LoadingTable, Shimmer } from '@/components/ui/loading'
 import { Select } from '@/components/ui/select'
@@ -136,6 +139,16 @@ export function AccountsSurface() {
   const [emailTarget, setEmailTarget] = useState<AccountSummary | null>(null)
   const [editing, setEditing] = useState<AccountSummary | null>(null)
   const [formOpen, setFormOpen] = useState(false)
+  // A refusal points at its field with field-attention on, and reads at the
+  // foot of the sheet as before with it off (a-refused-save-points-at-the-field).
+  const fieldAttention = useChangeGate('field-attention')
+  const attention = useFieldAttention<'name' | 'username' | 'email' | 'outlets'>()
+  function refuse(field: 'name' | 'username' | 'email' | 'outlets', sentence: string) {
+    if (fieldAttention) attention.flag(field, sentence)
+    else setError(sentence)
+  }
+  const { clear: clearAttention } = attention
+  useEffect(() => clearAttention(), [formOpen, clearAttention])
   const [busy, setBusy] = useState(false)
   const [pendingDeactivation, setPendingDeactivation] = useState<AccountSummary | null>(null)
   const [failedActivations, setFailedActivations] = useState<number | null>(null)
@@ -312,21 +325,21 @@ export function AccountsSurface() {
     const isPerson = draft.role === 'employee' || draft.role === 'franchise_admin'
 
     if (!draft.fullName.trim()) {
-      setError('This person needs a name — it is how they appear everywhere in the app.')
+      refuse('name', 'This person needs a name — it is how they appear everywhere in the app.')
       return
     }
     const username = validateUsername(draft.username)
     if (username.error) {
-      setError(usernameErrorMessage(username.error))
+      refuse('username', usernameErrorMessage(username.error))
       return
     }
     if (draft.role === 'super_admin' && !draft.accountEmail.trim()) {
-      setError('A Super Admin needs a private email.')
+      refuse('email', 'A Super Admin needs a private email.')
       return
     }
 
     if (draft.role !== 'super_admin' && outletIds.length === 0) {
-      setError('Choose at least one outlet for this person.')
+      refuse('outlets', 'Choose at least one outlet for this person.')
       return
     }
 
@@ -805,31 +818,47 @@ export function AccountsSurface() {
         }
       >
         <form id="provision-account" onSubmit={onProvision} className="space-y-4" noValidate>
-          <Field label="Full name" id="account-name">
-            <Input
-              id="account-name"
-              required
-              value={draft.fullName}
-              onChange={(event) => setDraft({ ...draft, fullName: event.target.value })}
-            />
-          </Field>
+          <AttentionField
+            attentionRef={attention.register('name')}
+            message={attention.messageFor('name')}
+          >
+            <Field label="Full name" id="account-name">
+              <Input
+                id="account-name"
+                required
+                value={draft.fullName}
+                onChange={(event) => {
+                  attention.clear('name')
+                  setDraft({ ...draft, fullName: event.target.value })
+                }}
+              />
+            </Field>
+          </AttentionField>
 
-          <Field label="Username" id="account-username">
-            <Input
-              id="account-username"
-              name="username"
-              type="text"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              required
-              value={draft.username}
-              onChange={(event) => setDraft({ ...draft, username: event.target.value })}
-            />
-            <p className="text-xs text-content-muted">
-              3–30 lowercase letters, numbers, periods, or underscores. No @ sign.
-            </p>
-          </Field>
+          <AttentionField
+            attentionRef={attention.register('username')}
+            message={attention.messageFor('username')}
+          >
+            <Field label="Username" id="account-username">
+              <Input
+                id="account-username"
+                name="username"
+                type="text"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                required
+                value={draft.username}
+                onChange={(event) => {
+                  attention.clear('username')
+                  setDraft({ ...draft, username: event.target.value })
+                }}
+              />
+              <p className="text-xs text-content-muted">
+                3–30 lowercase letters, numbers, periods, or underscores. No @ sign.
+              </p>
+            </Field>
+          </AttentionField>
 
           <Field label="Phone (optional)" id="account-phone">
             <Input
@@ -855,98 +884,113 @@ export function AccountsSurface() {
           </Field>
 
           {draft.role === 'super_admin' && (
-            <Field label="Email" id="account-email">
-              <Input
-                id="account-email"
-                name="account-email"
-                type="email"
-                autoComplete="off"
+            <AttentionField
+              attentionRef={attention.register('email')}
+              message={attention.messageFor('email')}
+            >
+              <Field label="Email" id="account-email">
+                <Input
+                  id="account-email"
+                  name="account-email"
+                  type="email"
+                  autoComplete="off"
 
-                inputMode="email"
-                autoCapitalize="none"
-                spellCheck={false}
-                required
-                value={draft.accountEmail}
-                onChange={(event) => setDraft({ ...draft, accountEmail: event.target.value })}
-              />
-              <p className="text-xs text-content-muted">
-                Private. This Super Admin can sign in with either their username or this email, and
-                use it to recover access.
-              </p>
-            </Field>
+                  inputMode="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  required
+                  value={draft.accountEmail}
+                  onChange={(event) => {
+                    attention.clear('email')
+                    setDraft({ ...draft, accountEmail: event.target.value })
+                  }}
+                />
+                <p className="text-xs text-content-muted">
+                  Private. This Super Admin can sign in with either their username or this email,
+                  and use it to recover access.
+                </p>
+              </Field>
+            </AttentionField>
           )}
 
           {draft.role !== 'super_admin' && (
-            <Field
-              label={provisionableOutlets.length > 1 ? 'Outlets' : 'Outlet'}
-              id="account-outlet"
+            <AttentionField
+              attentionRef={attention.register('outlets')}
+              message={attention.messageFor('outlets')}
             >
-              {provisionableOutlets.length === 0 ? (
-                // The state a brand-new business is genuinely in. An empty
-                // dropdown here reads as a bug; the actual problem is one
-                // screen away (design D2).
-                <p
-                  data-testid="no-outlets"
-                  className="rounded-lg border border-warning bg-surface-raised p-2 text-sm text-content"
-                >
-                  There are no outlets yet, and every account except an owner has to belong to one.
-                  Create the outlet first — Outlets, then <em>Add outlet</em>.
-                </p>
-              ) : provisionableOutlets.length === 1 ? (
-                <Select
-                  id="account-outlet"
-                  value={effectiveOutletIds[0] ?? ''}
-                  disabled
-                  onChange={() => undefined}
-                >
-                  <option value="">Choose an outlet</option>
-                  {provisionableOutlets.map((outlet) => (
-                    <option key={outlet.id} value={outlet.id}>
-                      {outlet.name}
-                    </option>
-                  ))}
-                </Select>
-              ) : (
-                <fieldset
-                  aria-labelledby="account-outlet-label"
-                  aria-describedby="account-outlets-help"
-                >
-                  <p id="account-outlets-help" className="mb-2 text-xs text-content-muted">
-                    Choose one or more. They will have the same role at each.
-                  </p>
-                  <div
-                    data-testid="account-outlet-options"
-                    className="max-h-56 space-y-1 overflow-y-auto rounded-lg border border-border bg-surface p-1"
+              <Field
+                label={provisionableOutlets.length > 1 ? 'Outlets' : 'Outlet'}
+                id="account-outlet"
+              >
+                {provisionableOutlets.length === 0 ? (
+                  // The state a brand-new business is genuinely in. An empty
+                  // dropdown here reads as a bug; the actual problem is one
+                  // screen away (design D2).
+                  <p
+                    data-testid="no-outlets"
+                    className="rounded-lg border border-warning bg-surface-raised p-2 text-sm text-content"
                   >
-                    {provisionableOutlets.map((outlet) => {
-                      const checked = effectiveOutletIds.includes(outlet.id)
-                      return (
-                        <label
-                          key={outlet.id}
-                          className="flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm font-semibold text-content hover:bg-surface-raised"
-                        >
-                          <input
-                            type="checkbox"
-                            className="size-5 shrink-0 accent-primary"
-                            checked={checked}
-                            onChange={(event) =>
-                              setDraft({
-                                ...draft,
+                    There are no outlets yet, and every account except an owner has to belong to
+                    one. Create the outlet first — Outlets, then <em>Add outlet</em>.
+                  </p>
+                ) : provisionableOutlets.length === 1 ? (
+                  <Select
+                    id="account-outlet"
+                    value={effectiveOutletIds[0] ?? ''}
+                    disabled
+                    onChange={() => undefined}
+                  >
+                    <option value="">Choose an outlet</option>
+                    {provisionableOutlets.map((outlet) => (
+                      <option key={outlet.id} value={outlet.id}>
+                        {outlet.name}
+                      </option>
+                    ))}
+                  </Select>
+                ) : (
+                  <fieldset
+                    aria-labelledby="account-outlet-label"
+                    aria-describedby="account-outlets-help"
+                  >
+                    <p id="account-outlets-help" className="mb-2 text-xs text-content-muted">
+                      Choose one or more. They will have the same role at each.
+                    </p>
+                    <div
+                      data-testid="account-outlet-options"
+                      data-attention-box=""
+                      className="max-h-56 space-y-1 overflow-y-auto rounded-lg border border-border bg-surface p-1"
+                    >
+                      {provisionableOutlets.map((outlet) => {
+                        const checked = effectiveOutletIds.includes(outlet.id)
+                        return (
+                          <label
+                            key={outlet.id}
+                            className="flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm font-semibold text-content hover:bg-surface-raised"
+                          >
+                            <input
+                              type="checkbox"
+                              className="size-5 shrink-0 accent-primary"
+                              checked={checked}
+                              onChange={(event) => {
+                                attention.clear('outlets')
+                                setDraft({
+                                  ...draft,
 
-                                outletIds: event.target.checked
-                                  ? [...effectiveOutletIds, outlet.id]
-                                  : effectiveOutletIds.filter((id) => id !== outlet.id),
-                              })
-                            }
-                          />
-                          {outlet.name}
-                        </label>
-                      )
-                    })}
-                  </div>
-                </fieldset>
-              )}
-            </Field>
+                                  outletIds: event.target.checked
+                                    ? [...effectiveOutletIds, outlet.id]
+                                    : effectiveOutletIds.filter((id) => id !== outlet.id),
+                                })
+                              }}
+                            />
+                            {outlet.name}
+                          </label>
+                        )
+                      })}
+                    </div>
+                  </fieldset>
+                )}
+              </Field>
+            </AttentionField>
           )}
 
           {(draft.role === 'employee' || draft.role === 'franchise_admin') && (

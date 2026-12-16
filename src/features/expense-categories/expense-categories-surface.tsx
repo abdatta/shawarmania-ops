@@ -9,6 +9,9 @@ import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/card'
+import { AttentionField } from '@/components/ui/attention-field'
+import { useFieldAttention } from '@/components/ui/use-field-attention'
+import { useChangeGate } from '@/change-gates/context'
 import { Input } from '@/components/ui/input'
 import { LoadingFigures } from '@/components/ui/loading'
 import { Select } from '@/components/ui/select'
@@ -33,6 +36,10 @@ export function ExpenseCategoriesSurface() {
   const [action, setAction] = useState<Action | null>(null)
   const [retiring, setRetiring] = useState<ExpenseCategorySuggestion | null>(null)
   const [target, setTarget] = useState('')
+  // A refusal points at its field with field-attention on, and reads at the
+  // foot of the sheet as before with it off (a-refused-save-points-at-the-field).
+  const fieldAttention = useChangeGate('field-attention')
+  const attention = useFieldAttention<'target'>()
   const [rewriteHistory, setRewriteHistory] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -72,12 +79,17 @@ export function ExpenseCategoriesSurface() {
     }
   }, [adapter])
 
+  const { clear: clearAttention } = attention
+  useEffect(() => clearAttention(), [action, clearAttention])
+
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (!action) return
     const normalized = normalizeCategory(target)
     if (!normalized) {
-      setError('Choose or type the category this should become.')
+      if (fieldAttention)
+        attention.flag('target', 'Choose or type the category this should become.')
+      else setError('Choose or type the category this should become.')
       return
     }
 
@@ -255,42 +267,56 @@ export function ExpenseCategoriesSurface() {
       >
         {source && (
           <form id="category-action-form" onSubmit={submit} className="space-y-4">
-            {action?.kind === 'merge' ? (
-              <label className="block space-y-1 text-sm font-semibold">
-                Merge {source.name} into
-                <Select value={target} onChange={(event) => setTarget(event.target.value)}>
-                  {categories
-                    ?.filter((category) => category.id !== source.id)
-                    .map((category) => (
-                      <option key={category.id} value={category.name}>
-                        {category.name}
-                      </option>
-                    ))}
-                  {choiceNames
-                    .filter(
-                      (name) =>
-                        !categories?.some(
-                          (category) =>
-                            category.name.toLocaleLowerCase() === name.toLocaleLowerCase(),
-                        ),
-                    )
-                    .map((name) => (
-                      <option key={`choice-${name}`} value={name}>
-                        {name}
-                      </option>
-                    ))}
-                </Select>
-              </label>
-            ) : (
-              <label className="block space-y-1 text-sm font-semibold">
-                New name
-                <Input
-                  required
-                  value={target}
-                  onChange={(event) => setTarget(event.target.value)}
-                />
-              </label>
-            )}
+            <AttentionField
+              attentionRef={attention.register('target')}
+              message={attention.messageFor('target')}
+            >
+              {action?.kind === 'merge' ? (
+                <label className="block space-y-1 text-sm font-semibold">
+                  Merge {source.name} into
+                  <Select
+                    value={target}
+                    onChange={(event) => {
+                      attention.clear('target')
+                      setTarget(event.target.value)
+                    }}
+                  >
+                    {categories
+                      ?.filter((category) => category.id !== source.id)
+                      .map((category) => (
+                        <option key={category.id} value={category.name}>
+                          {category.name}
+                        </option>
+                      ))}
+                    {choiceNames
+                      .filter(
+                        (name) =>
+                          !categories?.some(
+                            (category) =>
+                              category.name.toLocaleLowerCase() === name.toLocaleLowerCase(),
+                          ),
+                      )
+                      .map((name) => (
+                        <option key={`choice-${name}`} value={name}>
+                          {name}
+                        </option>
+                      ))}
+                  </Select>
+                </label>
+              ) : (
+                <label className="block space-y-1 text-sm font-semibold">
+                  New name
+                  <Input
+                    required
+                    value={target}
+                    onChange={(event) => {
+                      attention.clear('target')
+                      setTarget(event.target.value)
+                    }}
+                  />
+                </label>
+              )}
+            </AttentionField>
 
             {action?.kind === 'rename' && (
               <label className="flex items-start gap-2 text-sm text-content">

@@ -37,6 +37,9 @@ import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { AttentionField } from '@/components/ui/attention-field'
+import { useFieldAttention, type FieldAttention } from '@/components/ui/use-field-attention'
+import { useChangeGate } from '@/change-gates/context'
 import { LoadingRegion, LoadingTable, Shimmer } from '@/components/ui/loading'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
@@ -252,6 +255,10 @@ function useOutletActions({
   const [pendingClosure, setPendingClosure] = useState<Tables<'outlets'> | null>(null)
   const [pendingDeletion, setPendingDeletion] = useState<Tables<'outlets'> | null>(null)
   const [blocked, setBlocked] = useState<{ id: string; references: OutletReference[] } | null>(null)
+  // A refusal points at its field with field-attention on, and reads at the
+  // foot of the sheet as before with it off (a-refused-save-points-at-the-field).
+  const fieldAttention = useChangeGate('field-attention')
+  const attention = useFieldAttention<OutletField>()
 
   async function run(action: () => Promise<Tables<'outlets'>>, created = false) {
     setBusy(true)
@@ -320,19 +327,31 @@ function useOutletActions({
    * not say which field is missing is close to useless on a phone, where the
    * offending field is usually scrolled out of sight.
    */
-  function firstBlankRequiredField(): string | null {
+  function firstBlankRequiredField(): { field: OutletField; sentence: string } | null {
     if (draft.name.trim() === '') {
-      return 'An outlet needs a name — it is how every screen in the app refers to it.'
+      return {
+        field: 'name',
+        sentence: 'An outlet needs a name — it is how every screen in the app refers to it.',
+      }
     }
     if (draft.code.trim() === '') {
-      return 'An outlet needs a short code, like “kalyani” — it is how staff refer to it in a sentence.'
+      return {
+        field: 'code',
+        sentence:
+          'An outlet needs a short code, like “kalyani” — it is how staff refer to it in a sentence.',
+      }
     }
     if (draft.locationLabel.trim() === '') {
-      return 'An outlet needs a location label — it is what shows beside the name on every card.'
+      return {
+        field: 'locationLabel',
+        sentence:
+          'An outlet needs a location label — it is what shows beside the name on every card.',
+      }
     }
     // Not a blank check — blank is allowed and means derive or keep — but it
     // belongs here so it is refused before `run()` for the same reason.
-    return menuSlugProblem(draft.menuSlug)
+    const slug = menuSlugProblem(draft.menuSlug)
+    return slug ? { field: 'menuSlug', sentence: slug } : null
   }
 
   async function onSubmit(event: FormEvent) {
@@ -343,7 +362,8 @@ function useOutletActions({
     // way — that is the boundary, and this is the convenience.
     const blank = firstBlankRequiredField()
     if (blank) {
-      setError(blank)
+      if (fieldAttention) attention.flag(blank.field, blank.sentence)
+      else setError(blank.sentence)
       return
     }
     const saved = await run(
@@ -370,6 +390,7 @@ function useOutletActions({
         onClose={() => setFormOpen(false)}
         onSubmit={onSubmit}
         error={error}
+        attention={attention}
       />
 
       <ConfirmDialog
@@ -440,12 +461,14 @@ function useOutletActions({
       setEditing(null)
       setDraft(EMPTY_DRAFT)
       setError(null)
+      attention.clear()
       setFormOpen(true)
     },
     edit(outlet: Tables<'outlets'>) {
       setEditing(outlet)
       setDraft(toDraft(outlet))
       setError(null)
+      attention.clear()
       setFormOpen(true)
     },
     capture: setCapturing,
@@ -1211,6 +1234,9 @@ function DangerButton({
   )
 }
 
+/** The fields Add or edit outlet can refuse for (a-refused-save-points-at-the-field). */
+type OutletField = 'name' | 'code' | 'locationLabel' | 'menuSlug'
+
 function OutletFormSheet({
   open,
   editing,
@@ -1220,6 +1246,7 @@ function OutletFormSheet({
   onClose,
   onSubmit,
   error,
+  attention,
 }: {
   open: boolean
   editing: Tables<'outlets'> | null
@@ -1229,9 +1256,14 @@ function OutletFormSheet({
   onClose: () => void
   onSubmit: (event: FormEvent) => void
   error: string | null
+  attention: FieldAttention<OutletField>
 }) {
   const { addressLookup } = useAdapters()
-  const set = (patch: Partial<Draft>) => onChange({ ...draft, ...patch })
+  const set = (patch: Partial<Draft>) => {
+    // Changing a field that was pointed at clears it.
+    for (const key of Object.keys(patch)) attention.clear(key as OutletField)
+    onChange({ ...draft, ...patch })
+  }
 
   /**
    * The district is the field somebody is least able to answer from memory —
@@ -1333,33 +1365,43 @@ function OutletFormSheet({
         (design D5).
       */}
       <form id="outlet-form" onSubmit={onSubmit} className="space-y-4" noValidate>
-        <Field label="Name" id="outlet-name">
-          <Input
-            id="outlet-name"
-            required
-            value={draft.name}
-            placeholder="e.g. Shawarmania Kalyani"
-            onChange={(event) => set({ name: event.target.value })}
-          />
-        </Field>
+        <AttentionField
+          attentionRef={attention.register('name')}
+          message={attention.messageFor('name')}
+        >
+          <Field label="Name" id="outlet-name">
+            <Input
+              id="outlet-name"
+              required
+              value={draft.name}
+              placeholder="e.g. Shawarmania Kalyani"
+              onChange={(event) => set({ name: event.target.value })}
+            />
+          </Field>
+        </AttentionField>
 
-        <Field label="Short code" id="outlet-code">
-          <Input
-            id="outlet-code"
-            required
-            autoCapitalize="none"
-            spellCheck={false}
-            value={draft.code}
-            placeholder="e.g. kalyani"
-            onChange={(event) => {
-              set({ code: event.target.value })
-            }}
-          />
-          <p className="text-xs text-content-muted">
-            How you refer to this shop in a sentence. It has to be different from every other
-            outlet&rsquo;s.
-          </p>
-        </Field>
+        <AttentionField
+          attentionRef={attention.register('code')}
+          message={attention.messageFor('code')}
+        >
+          <Field label="Short code" id="outlet-code">
+            <Input
+              id="outlet-code"
+              required
+              autoCapitalize="none"
+              spellCheck={false}
+              value={draft.code}
+              placeholder="e.g. kalyani"
+              onChange={(event) => {
+                set({ code: event.target.value })
+              }}
+            />
+            <p className="text-xs text-content-muted">
+              How you refer to this shop in a sentence. It has to be different from every other
+              outlet&rsquo;s.
+            </p>
+          </Field>
+        </AttentionField>
 
         {/*
           Optional, and blank means something different on each path: on create
@@ -1368,34 +1410,44 @@ function OutletFormSheet({
           the outlet already has — clearing a field must never un-publish a menu
           whose QR codes are on the tables (the-menu-is-public, design D1).
         */}
-        <Field label="Public menu address" id="outlet-menu-slug">
-          <div className="flex items-center gap-1">
-            <span className="shrink-0 text-sm text-content-muted">{publicMenuHost()}</span>
-            <Input
-              id="outlet-menu-slug"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={draft.menuSlug}
-              placeholder={menuSlugFrom(draft.name) || 'e.g. kalyani-cafe'}
-              onChange={(event) => set({ menuSlug: event.target.value })}
-            />
-          </div>
-          <p className="text-xs text-content-muted">
-            {editing
-              ? 'Where this outlet’s menu is published. Printed QR codes point here, so changing it stops them working.'
-              : 'Where this outlet’s menu will be published. Leave it blank to use the one made from the name.'}
-          </p>
-        </Field>
+        <AttentionField
+          attentionRef={attention.register('menuSlug')}
+          message={attention.messageFor('menuSlug')}
+        >
+          <Field label="Public menu address" id="outlet-menu-slug">
+            <div className="flex items-center gap-1">
+              <span className="shrink-0 text-sm text-content-muted">{publicMenuHost()}</span>
+              <Input
+                id="outlet-menu-slug"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={draft.menuSlug}
+                placeholder={menuSlugFrom(draft.name) || 'e.g. kalyani-cafe'}
+                onChange={(event) => set({ menuSlug: event.target.value })}
+              />
+            </div>
+            <p className="text-xs text-content-muted">
+              {editing
+                ? 'Where this outlet’s menu is published. Printed QR codes point here, so changing it stops them working.'
+                : 'Where this outlet’s menu will be published. Leave it blank to use the one made from the name.'}
+            </p>
+          </Field>
+        </AttentionField>
 
-        <Field label="Location label" id="outlet-location-label">
-          <Input
-            id="outlet-location-label"
-            required
-            value={draft.locationLabel}
-            placeholder="e.g. Kalyani — Central Park"
-            onChange={(event) => set({ locationLabel: event.target.value })}
-          />
-        </Field>
+        <AttentionField
+          attentionRef={attention.register('locationLabel')}
+          message={attention.messageFor('locationLabel')}
+        >
+          <Field label="Location label" id="outlet-location-label">
+            <Input
+              id="outlet-location-label"
+              required
+              value={draft.locationLabel}
+              placeholder="e.g. Kalyani — Central Park"
+              onChange={(event) => set({ locationLabel: event.target.value })}
+            />
+          </Field>
+        </AttentionField>
 
         {/*
           A shortcut, not a step. It sits above the fields it fills so the

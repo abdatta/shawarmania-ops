@@ -2,6 +2,9 @@ import { Link2, MessageSquare, Percent, Star } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { Card } from '@/components/ui/card'
+import { AttentionField } from '@/components/ui/attention-field'
+import { useFieldAttention } from '@/components/ui/use-field-attention'
+import { useChangeGate } from '@/change-gates/context'
 import { LoadingRegion, Shimmer } from '@/components/ui/loading'
 import { Switch } from '@/components/ui/switch'
 import { useAdapters } from '@/data-access'
@@ -140,6 +143,10 @@ function ReviewAskSection({
   const [phase, setPhase] = useState<SavePhase>('idle')
   const busy = phase === 'saving'
   const reduceMotion = usePrefersReducedMotion()
+  // A refusal points at its box with field-attention on, and reads above Save
+  // as before with it off (a-refused-save-points-at-the-field).
+  const fieldAttention = useChangeGate('field-attention')
+  const attention = useFieldAttention<'url' | 'percent'>()
 
   useEffect(() => {
     if (phase === 'saved') {
@@ -176,7 +183,12 @@ function ReviewAskSection({
   async function submit() {
     const problem = reviewAskProblem(next)
     if (problem !== null) {
-      setError(REVIEW_ASK_PROBLEM_MESSAGES[problem])
+      if (fieldAttention) {
+        attention.flag(
+          problem === 'percent_out_of_range' ? 'percent' : 'url',
+          REVIEW_ASK_PROBLEM_MESSAGES[problem],
+        )
+      } else setError(REVIEW_ASK_PROBLEM_MESSAGES[problem])
       return
     }
     setPhase('saving')
@@ -213,63 +225,76 @@ function ReviewAskSection({
               onChange={(value) => {
                 setOn(value)
                 setError(null)
+                attention.clear()
               }}
             />
           }
         >
           {on && (
             <>
-              <SettingTile
-                depth={2}
-                icon={Link2}
-                caption="Review link"
-                hint="From the Google Business Profile: Ask for reviews"
-                stacked
-                control={
-                  <input
-                    id={`${id}-url`}
-                    aria-label="Google review link"
-                    type="url"
-                    inputMode="url"
-                    autoComplete="off"
-                    spellCheck={false}
-                    placeholder="https://g.page/r/…/review"
-                    maxLength={REVIEW_URL_MAX_LENGTH}
-                    value={url}
-                    disabled={busy}
-                    data-testid="review-ask-url"
-                    onChange={(event) => {
-                      setUrl(event.target.value)
-                      setError(null)
-                    }}
-                    className={cn(
-                      'h-9 w-full rounded-lg border border-border bg-surface px-2 text-sm text-content',
-                      'focus-visible:focus-ring disabled:opacity-50',
-                    )}
-                  />
-                }
-              />
-              <SettingTile
-                depth={2}
-                icon={Percent}
-                caption="Review discount"
-                hint="Shown on the menu. Biller applies it at the counter"
-                control={
-                  <NumberBox
-                    id={`${id}-percent`}
-                    label="Review discount"
-                    compact
-                    suffix="%"
-                    value={percent}
-                    onChange={(value) => {
-                      setPercent(value.slice(0, 2))
-                      setError(null)
-                    }}
-                    testId="review-ask-percent"
-                    disabled={busy}
-                  />
-                }
-              />
+              <AttentionField
+                attentionRef={attention.register('url')}
+                message={attention.messageFor('url')}
+              >
+                <SettingTile
+                  depth={2}
+                  icon={Link2}
+                  caption="Review link"
+                  hint="From the Google Business Profile: Ask for reviews"
+                  stacked
+                  control={
+                    <input
+                      id={`${id}-url`}
+                      aria-label="Google review link"
+                      type="url"
+                      inputMode="url"
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder="https://g.page/r/…/review"
+                      maxLength={REVIEW_URL_MAX_LENGTH}
+                      value={url}
+                      disabled={busy}
+                      data-testid="review-ask-url"
+                      onChange={(event) => {
+                        setUrl(event.target.value)
+                        setError(null)
+                        attention.clear('url')
+                      }}
+                      className={cn(
+                        'h-9 w-full rounded-lg border border-border bg-surface px-2 text-sm text-content',
+                        'focus-visible:focus-ring disabled:opacity-50',
+                      )}
+                    />
+                  }
+                />
+              </AttentionField>
+              <AttentionField
+                attentionRef={attention.register('percent')}
+                message={attention.messageFor('percent')}
+              >
+                <SettingTile
+                  depth={2}
+                  icon={Percent}
+                  caption="Review discount"
+                  hint="Shown on the menu. Biller applies it at the counter"
+                  control={
+                    <NumberBox
+                      id={`${id}-percent`}
+                      label="Review discount"
+                      compact
+                      suffix="%"
+                      value={percent}
+                      onChange={(value) => {
+                        setPercent(value.slice(0, 2))
+                        setError(null)
+                        attention.clear('percent')
+                      }}
+                      testId="review-ask-percent"
+                      disabled={busy}
+                    />
+                  }
+                />
+              </AttentionField>
               <SettingTile
                 depth={2}
                 icon={MessageSquare}
@@ -301,6 +326,7 @@ function ReviewAskSection({
           onCancel={() => {
             resetTo(stored)
             setError(null)
+            attention.clear()
           }}
         />
       </Card>

@@ -5,6 +5,9 @@ import { FormSheet } from '@/components/layout/form-sheet'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { AttentionField } from '@/components/ui/attention-field'
+import { useFieldAttention } from '@/components/ui/use-field-attention'
+import { useChangeGate } from '@/change-gates/context'
 import type {
   MenuCategoryWithItems,
   MenuDiscount,
@@ -87,12 +90,22 @@ export function MenuDiscountsCard({
     return prices.length > 0 ? Math.min(...prices) : null
   }, [categories, chosen])
 
+  // A refusal points at its field with field-attention on, and reads at the
+  // foot of the sheet as before with it off (a-refused-save-points-at-the-field).
+  const fieldAttention = useChangeGate('field-attention')
+  const attention = useFieldAttention<'value' | 'categories'>()
+  function refuse(field: 'value' | 'categories', sentence: string) {
+    if (fieldAttention) attention.flag(field, sentence)
+    else setProblem(sentence)
+  }
+
   function openSheet() {
     setEditing(null)
     setBasis('percent')
     setValue('')
     setChosen([])
     setProblem(null)
+    attention.clear()
     setOpen(true)
   }
 
@@ -106,10 +119,12 @@ export function MenuDiscountsCard({
     )
     setChosen([...discount.categoryIds])
     setProblem(null)
+    attention.clear()
     setOpen(true)
   }
 
   function toggle(categoryId: string) {
+    attention.clear('categories')
     setChosen((current) =>
       current.includes(categoryId)
         ? current.filter((id) => id !== categoryId)
@@ -121,15 +136,15 @@ export function MenuDiscountsCard({
     event.preventDefault()
     const numeric = Number(value.trim())
     if (!value.trim() || !Number.isFinite(numeric) || numeric <= 0) {
-      setProblem('A discount needs a value greater than nought.')
+      refuse('value', 'A discount needs a value greater than nought.')
       return
     }
     if (chosen.length === 0) {
-      setProblem('Choose at least one category for this discount.')
+      refuse('categories', 'Choose at least one category for this discount.')
       return
     }
     if (basis === 'percent' && numeric > 100) {
-      setProblem('A percentage discount cannot be more than 100%.')
+      refuse('value', 'A percentage discount cannot be more than 100%.')
       return
     }
     if (
@@ -137,7 +152,8 @@ export function MenuDiscountsCard({
       cheapestCovered !== null &&
       rupeesToPaise(numeric) > cheapestCovered
     ) {
-      setProblem(
+      refuse(
+        'value',
         `That is more than ${formatPaise(cheapestCovered)}, the cheapest item this covers.`,
       )
       return
@@ -257,84 +273,101 @@ export function MenuDiscountsCard({
         }
       >
         <form className="space-y-4" onSubmit={submit}>
-          <div>
-            <span className="mb-1 block text-xs font-bold uppercase text-content-muted">
-              How much
-            </span>
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-              <Input
-                className="h-11"
-                inputMode="decimal"
-                autoComplete="off"
-                aria-label="Discount value"
-                placeholder={basis === 'percent' ? '15' : '20'}
-                value={value}
-                onChange={(event) => setValue(event.target.value)}
-              />
-              <div className="flex gap-1" role="group" aria-label="Discount unit">
-                {(['percent', 'amount'] as const).map((option) => (
-                  <Button
-                    key={option}
-                    type="button"
-                    variant={basis === option ? 'primary' : 'secondary'}
-                    size="phone"
-                    className="w-12 px-0"
-                    aria-pressed={basis === option}
-                    data-testid={`discount-basis-${option}`}
-                    onClick={() => setBasis(option)}
-                  >
-                    {option === 'percent' ? '%' : '₹'}
-                  </Button>
-                ))}
+          <AttentionField
+            attentionRef={attention.register('value')}
+            message={attention.messageFor('value')}
+          >
+            <div>
+              <span className="mb-1 block text-xs font-bold uppercase text-content-muted">
+                How much
+              </span>
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                <Input
+                  className="h-11"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  aria-label="Discount value"
+                  placeholder={basis === 'percent' ? '15' : '20'}
+                  value={value}
+                  onChange={(event) => {
+                    attention.clear('value')
+                    setValue(event.target.value)
+                  }}
+                />
+                <div className="flex gap-1" role="group" aria-label="Discount unit">
+                  {(['percent', 'amount'] as const).map((option) => (
+                    <Button
+                      key={option}
+                      type="button"
+                      variant={basis === option ? 'primary' : 'secondary'}
+                      size="phone"
+                      className="w-12 px-0"
+                      aria-pressed={basis === option}
+                      data-testid={`discount-basis-${option}`}
+                      onClick={() => setBasis(option)}
+                    >
+                      {option === 'percent' ? '%' : '₹'}
+                    </Button>
+                  ))}
+                </div>
               </div>
+              {/*
+                One limit, the one that applies to the unit currently selected.
+                Showing both makes the reader work out which is theirs, and the
+                rupee limit is a real number here rather than a description of one
+                — the categories are already in hand, so the cheapest item they
+                cover is a calculation and not a question.
+              */}
+              <p className="mt-1 text-xs text-content-muted" data-testid="discount-limit">
+                {basis === 'percent'
+                  ? 'Up to 100%.'
+                  : cheapestCovered === null
+                    ? 'Choose categories to see the most this can be.'
+                    : `Up to ${formatPaise(cheapestCovered)}, the cheapest item covered.`}
+              </p>
             </div>
-            {/*
-              One limit, the one that applies to the unit currently selected.
-              Showing both makes the reader work out which is theirs, and the
-              rupee limit is a real number here rather than a description of one
-              — the categories are already in hand, so the cheapest item they
-              cover is a calculation and not a question.
-            */}
-            <p className="mt-1 text-xs text-content-muted" data-testid="discount-limit">
-              {basis === 'percent'
-                ? 'Up to 100%.'
-                : cheapestCovered === null
-                  ? 'Choose categories to see the most this can be.'
-                  : `Up to ${formatPaise(cheapestCovered)}, the cheapest item covered.`}
-            </p>
-          </div>
+          </AttentionField>
 
-          <div>
-            <div className="mb-1 flex items-center justify-between">
-              <span className="text-xs font-bold uppercase text-content-muted">On which</span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="phone"
-                data-testid="select-all-categories"
-                onClick={() =>
-                  setChosen(allChosen ? [] : categories.map((entry) => entry.category.id))
-                }
+          <AttentionField
+            attentionRef={attention.register('categories')}
+            message={attention.messageFor('categories')}
+          >
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <span className="text-xs font-bold uppercase text-content-muted">On which</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="phone"
+                  data-testid="select-all-categories"
+                  onClick={() => {
+                    attention.clear('categories')
+                    setChosen(allChosen ? [] : categories.map((entry) => entry.category.id))
+                  }}
+                >
+                  {allChosen ? 'Clear all' : 'Select all'}
+                </Button>
+              </div>
+              <ul
+                data-attention-box=""
+                className="divide-y divide-border rounded-lg border border-border"
               >
-                {allChosen ? 'Clear all' : 'Select all'}
-              </Button>
+                {categories.map(({ category }) => (
+                  <li key={category.id}>
+                    <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3">
+                      <input
+                        type="checkbox"
+                        className="size-4"
+                        checked={chosen.includes(category.id)}
+                        onChange={() => toggle(category.id)}
+                      />
+                      <span className="text-sm font-semibold text-content">{category.name}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <ul className="divide-y divide-border rounded-lg border border-border">
-              {categories.map(({ category }) => (
-                <li key={category.id}>
-                  <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3">
-                    <input
-                      type="checkbox"
-                      className="size-4"
-                      checked={chosen.includes(category.id)}
-                      onChange={() => toggle(category.id)}
-                    />
-                    <span className="text-sm font-semibold text-content">{category.name}</span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </div>
+          </AttentionField>
         </form>
       </FormSheet>
     </Card>

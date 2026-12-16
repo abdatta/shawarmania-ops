@@ -18,6 +18,7 @@ import { deriveSessionScope } from '@/session/session'
 
 import { OutletPage, OutletsSurface } from './outlets-surface'
 import { publicMenuHost, publicMenuLink } from '@/lib/public-menu-link'
+import { ChangeGatesForTest, describeChangeGate } from '@/test/change-gates'
 
 /**
  * Outlets: a list like Team, where each row opens that outlet's own page
@@ -1112,4 +1113,47 @@ describe('placeholders on the outlet form', () => {
       expect(screen.getByPlaceholderText(placeholder)).toBeInTheDocument()
     }
   })
+})
+
+describeChangeGate('field-attention', (on) => {
+  it(
+    on
+      ? 'points at the short code when it is the field left blank'
+      : 'says what is missing at the foot of the sheet',
+    async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      const adapters = createMockAdapters()
+      const create = vi.spyOn(adapters.outlets, 'createOutlet')
+      render(
+        <ChangeGatesForTest on={{ 'field-attention': on }}>
+          <MemoryRouter initialEntries={['/outlets']}>
+            <SessionContext.Provider value={ownerSession}>
+              <AdaptersContext.Provider value={adapters}>
+                <Routes>
+                  <Route path="/outlets" element={<OutletsSurface />} />
+                </Routes>
+              </AdaptersContext.Provider>
+            </SessionContext.Provider>
+          </MemoryRouter>
+        </ChangeGatesForTest>,
+      )
+
+      await user.click(await screen.findByTestId('add-outlet'))
+      await user.type(screen.getByLabelText('Name'), 'Barrackpore')
+      await user.type(screen.getByLabelText('Location label'), 'Barrackpore')
+      await user.click(screen.getByRole('button', { name: 'Create outlet' }))
+
+      const code = screen.getByLabelText('Short code')
+      if (on) {
+        expect(code).toHaveAttribute('aria-invalid', 'true')
+        expect(code).toHaveAccessibleDescription(expect.stringContaining('needs a short code'))
+        expect(code).toHaveFocus()
+        expect(screen.queryByTestId('outlets-error')).toBeNull()
+      } else {
+        expect(await screen.findByTestId('outlets-error')).toHaveTextContent('needs a short code')
+        expect(code).not.toHaveAttribute('aria-invalid')
+      }
+      expect(create).not.toHaveBeenCalled()
+    },
+  )
 })

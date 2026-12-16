@@ -2,6 +2,9 @@ import { CalendarClock, Coins, Percent, ShoppingBag, Sparkles, UserRoundCheck } 
 import { useEffect, useState, type ReactNode } from 'react'
 
 import { Card } from '@/components/ui/card'
+import { AttentionField } from '@/components/ui/attention-field'
+import { useFieldAttention } from '@/components/ui/use-field-attention'
+import { useChangeGate } from '@/change-gates/context'
 import { LoadingRegion, Shimmer } from '@/components/ui/loading'
 import { MemberMark } from '@/components/ui/member-mark'
 import { Switch } from '@/components/ui/switch'
@@ -15,6 +18,7 @@ import {
   LOYALTY_SETTINGS_PROBLEM_MESSAGES,
   loyaltySettingsProblem,
   multiplierLabel,
+  type LoyaltySettingsProblem,
   type OutletLoyaltySettings,
 } from '@/domain'
 import { OutletSection } from '@/features/outlets/outlet-section'
@@ -185,6 +189,43 @@ function hundredths(value: string): number | null {
 
 const times = (value: number | null, factor: number) => (value === null ? null : value * factor)
 
+/** The boxes a refusal can point at; the earn rate is its pair of boxes. */
+type LoyaltyField = 'earn' | 'useCap' | 'goldUseCap' | 'multiplier' | 'durationMonths' | 'threshold'
+
+/**
+ * The box each refusal is about, with field-attention on
+ * (a-refused-save-points-at-the-field, D3). A setting that needs another one
+ * switched on is a combination, not one box, so it stays at the foot of the
+ * section; the switches hide those combinations anyway.
+ */
+const PROBLEM_FIELD: Record<LoyaltySettingsProblem, LoyaltyField | null> = {
+  earn_rate_required: 'earn',
+  earn_rate_invalid: 'earn',
+  cap_required: 'useCap',
+  cap_out_of_range: 'useCap',
+  gold_cap_required: 'goldUseCap',
+  gold_cap_below_cap: 'goldUseCap',
+  multiplier_out_of_range: 'multiplier',
+  points_rules_while_off: null,
+  gold_cap_while_off: null,
+  duration_out_of_range: 'durationMonths',
+  counter_gold_without_gold: null,
+  threshold_required: 'threshold',
+  threshold_invalid: 'threshold',
+  threshold_while_off: null,
+}
+
+/** Which refusal box a typed box belongs to, so typing in it clears the refusal. */
+const BOX_FIELD: Record<keyof LoyaltyText, LoyaltyField> = {
+  earnPoints: 'earn',
+  earnRupees: 'earn',
+  useCap: 'useCap',
+  goldUseCap: 'goldUseCap',
+  multiplier: 'multiplier',
+  durationMonths: 'durationMonths',
+  thresholdRupees: 'threshold',
+}
+
 function LoyaltySection({
   outletId,
   stored,
@@ -202,6 +243,10 @@ function LoyaltySection({
   const [phase, setPhase] = useState<SavePhase>('idle')
   const busy = phase === 'saving'
   const reduceMotion = usePrefersReducedMotion()
+  // A refusal points at its box with field-attention on, and reads above Save
+  // as before with it off (a-refused-save-points-at-the-field).
+  const fieldAttention = useChangeGate('field-attention')
+  const attention = useFieldAttention<LoyaltyField>()
 
   useEffect(() => {
     if (phase === 'saved') {
@@ -248,6 +293,7 @@ function LoyaltySection({
   function type(field: keyof LoyaltyText, value: string) {
     setTyped((current) => ({ ...current, [field]: value }))
     setError(null)
+    attention.clear(BOX_FIELD[field])
   }
 
   /** A box emptied by a switch going off starts on the owner's number when it comes back. */
@@ -264,18 +310,21 @@ function LoyaltySection({
       fill('goldUseCap', String(DEFAULT_GOLD_USE_CAP_BP / 100))
     }
     setError(null)
+    attention.clear()
   }
 
   function switchGold(on: boolean) {
     setGoldOn(on)
     if (on) fill('goldUseCap', String(DEFAULT_GOLD_USE_CAP_BP / 100))
     setError(null)
+    attention.clear()
   }
 
   function switchCounterGold(on: boolean) {
     setCounterGold(on)
     if (on) fill('thresholdRupees', String(DEFAULT_GOLD_THRESHOLD_PAISE / 100))
     setError(null)
+    attention.clear()
   }
 
   function resetTo(settings: OutletLoyaltySettings) {
@@ -288,7 +337,9 @@ function LoyaltySection({
   async function submit() {
     const problem = ownDirty ? loyaltySettingsProblem(next) : null
     if (problem !== null) {
-      setError(LOYALTY_SETTINGS_PROBLEM_MESSAGES[problem])
+      const field = fieldAttention ? PROBLEM_FIELD[problem] : null
+      if (field) attention.flag(field, LOYALTY_SETTINGS_PROBLEM_MESSAGES[problem])
+      else setError(LOYALTY_SETTINGS_PROBLEM_MESSAGES[problem])
       return
     }
     setPhase('saving')
@@ -357,52 +408,72 @@ function LoyaltySection({
         >
           {pointsOn && (
             <>
-              <SettingTile
-                depth={2}
-                icon={Coins}
-                caption="Earn"
-                hint="In proportion, rounded down on each bill"
-                stacked
-                control={
-                  <RateRow>
-                    {box('earnPoints', 'Points earned')}
-                    <span>points for every</span>
-                    {box('earnRupees', 'For every rupees', { prefix: '₹' })}
-                  </RateRow>
-                }
-              />
-              <SettingTile
-                depth={2}
-                icon={Percent}
-                caption="Max points discount"
-                hint="Of the bill, after other discounts"
-                control={box('useCap', 'Max points discount', { suffix: '%' })}
-              />
+              <AttentionField
+                attentionRef={attention.register('earn')}
+                message={attention.messageFor('earn')}
+              >
+                <SettingTile
+                  depth={2}
+                  icon={Coins}
+                  caption="Earn"
+                  hint="In proportion, rounded down on each bill"
+                  stacked
+                  control={
+                    <RateRow>
+                      {box('earnPoints', 'Points earned')}
+                      <span>points for every</span>
+                      {box('earnRupees', 'For every rupees', { prefix: '₹' })}
+                    </RateRow>
+                  }
+                />
+              </AttentionField>
+              <AttentionField
+                attentionRef={attention.register('useCap')}
+                message={attention.messageFor('useCap')}
+              >
+                <SettingTile
+                  depth={2}
+                  icon={Percent}
+                  caption="Max points discount"
+                  hint="Of the bill, after other discounts"
+                  control={box('useCap', 'Max points discount', { suffix: '%' })}
+                />
+              </AttentionField>
               {goldOn && (
                 <>
-                  <SettingTile
-                    depth={2}
-                    icon={MemberMark}
-                    caption="Max for gold members"
-                    hint={
-                      whole(typed.useCap) === null
-                        ? 'At least everybody’s'
-                        : `At least ${whole(typed.useCap)}%`
-                    }
-                    control={box('goldUseCap', 'Max points discount for gold members', {
-                      suffix: '%',
-                    })}
-                  />
-                  <SettingTile
-                    depth={2}
-                    icon={Sparkles}
-                    caption="Gold members points multiplier"
-                    hint={`${multiplierLabel(100)} is everybody’s rate`}
-                    control={box('multiplier', 'Gold members points multiplier', {
-                      suffix: '×',
-                      decimal: true,
-                    })}
-                  />
+                  <AttentionField
+                    attentionRef={attention.register('goldUseCap')}
+                    message={attention.messageFor('goldUseCap')}
+                  >
+                    <SettingTile
+                      depth={2}
+                      icon={MemberMark}
+                      caption="Max for gold members"
+                      hint={
+                        whole(typed.useCap) === null
+                          ? 'At least everybody’s'
+                          : `At least ${whole(typed.useCap)}%`
+                      }
+                      control={box('goldUseCap', 'Max points discount for gold members', {
+                        suffix: '%',
+                      })}
+                    />
+                  </AttentionField>
+                  <AttentionField
+                    attentionRef={attention.register('multiplier')}
+                    message={attention.messageFor('multiplier')}
+                  >
+                    <SettingTile
+                      depth={2}
+                      icon={Sparkles}
+                      caption="Gold members points multiplier"
+                      hint={`${multiplierLabel(100)} is everybody’s rate`}
+                      control={box('multiplier', 'Gold members points multiplier', {
+                        suffix: '×',
+                        decimal: true,
+                      })}
+                    />
+                  </AttentionField>
                 </>
               )}
             </>
@@ -426,13 +497,18 @@ function LoyaltySection({
         >
           {goldOn && (
             <>
-              <SettingTile
-                depth={2}
-                icon={CalendarClock}
-                caption="Valid for"
-                hint="From when gold is given"
-                control={box('durationMonths', 'Valid for months', { suffix: 'months' })}
-              />
+              <AttentionField
+                attentionRef={attention.register('durationMonths')}
+                message={attention.messageFor('durationMonths')}
+              >
+                <SettingTile
+                  depth={2}
+                  icon={CalendarClock}
+                  caption="Valid for"
+                  hint="From when gold is given"
+                  control={box('durationMonths', 'Valid for months', { suffix: 'months' })}
+                />
+              </AttentionField>
               {/*
                 Every gold setting from the other sections, again, so turning
                 gold on shows everything it changes [owner, 2026-09-29]. Each is
@@ -504,15 +580,20 @@ function LoyaltySection({
                 }
               >
                 {counterGold && (
-                  <SettingTile
-                    depth={3}
-                    icon={Coins}
-                    caption="Gold eligibility"
-                    hint={`Min monthly spend: paid here in the last ${GOLD_WINDOW_DAYS} days`}
-                    control={box('thresholdRupees', 'Gold eligibility, min monthly spend', {
-                      prefix: '₹',
-                    })}
-                  />
+                  <AttentionField
+                    attentionRef={attention.register('threshold')}
+                    message={attention.messageFor('threshold')}
+                  >
+                    <SettingTile
+                      depth={3}
+                      icon={Coins}
+                      caption="Gold eligibility"
+                      hint={`Min monthly spend: paid here in the last ${GOLD_WINDOW_DAYS} days`}
+                      control={box('thresholdRupees', 'Gold eligibility, min monthly spend', {
+                        prefix: '₹',
+                      })}
+                    />
+                  </AttentionField>
                 )}
               </SettingTile>
             </>
@@ -529,6 +610,7 @@ function LoyaltySection({
           onCancel={() => {
             resetTo(stored)
             setError(null)
+            attention.clear()
           }}
         />
       </Card>

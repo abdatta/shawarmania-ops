@@ -3,7 +3,10 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Card, CardBody, CardTitle } from '@/components/ui/card'
+import { useChangeGate } from '@/change-gates/context'
+import { AttentionField } from '@/components/ui/attention-field'
 import { Input } from '@/components/ui/input'
+import { useFieldAttention } from '@/components/ui/use-field-attention'
 import {
   ActivationError,
   MIN_PASSWORD_LENGTH,
@@ -66,6 +69,14 @@ export function Activate() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [accepted, setAccepted] = useState(false)
+  // A refusal points at its box with field-attention on, and reads above the
+  // button as before with it off (a-refused-save-points-at-the-field).
+  const fieldAttention = useChangeGate('field-attention')
+  const attention = useFieldAttention<'username' | 'confirmation'>()
+  function refuse(field: 'username' | 'confirmation', sentence: string) {
+    if (fieldAttention) attention.flag(field, sentence)
+    else setError(sentence)
+  }
   const { state: session, revalidate } = useRealSessionContext()
 
   /**
@@ -102,11 +113,11 @@ export function Activate() {
 
     const submittedUsername = canonicalUsername(typedUsername)
     if (submittedUsername !== state.username) {
-      setError('Type the username shown above, or ask your manager to correct it.')
+      refuse('username', 'Type the username shown above, or ask your manager to correct it.')
       return
     }
     if (password !== confirmation) {
-      setError('Those two passwords are not the same.')
+      refuse('confirmation', 'Those two passwords are not the same.')
       return
     }
 
@@ -196,22 +207,33 @@ export function Activate() {
                 Type it below without an @ sign, then choose your password.
               </p>
               <form onSubmit={onPasswordSubmit} className="space-y-4" noValidate>
-                <div className="space-y-1">
-                  <label htmlFor="activate-username-input" className="block text-sm font-semibold">
-                    Username
-                  </label>
-                  <Input
-                    id="activate-username-input"
-                    name="username"
-                    type="text"
-                    autoComplete="username"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    required
-                    value={typedUsername}
-                    onChange={(event) => setTypedUsername(event.target.value)}
-                  />
-                </div>
+                <AttentionField
+                  attentionRef={attention.register('username')}
+                  message={attention.messageFor('username')}
+                >
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="activate-username-input"
+                      className="block text-sm font-semibold"
+                    >
+                      Username
+                    </label>
+                    <Input
+                      id="activate-username-input"
+                      name="username"
+                      type="text"
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      required
+                      value={typedUsername}
+                      onChange={(event) => {
+                        attention.clear('username')
+                        setTypedUsername(event.target.value)
+                      }}
+                    />
+                  </div>
+                </AttentionField>
                 <div className="space-y-1">
                   <label htmlFor="activate-password" className="block text-sm font-semibold">
                     New password
@@ -223,26 +245,37 @@ export function Activate() {
                     autoComplete="new-password"
                     required
                     value={password}
-                    onChange={(event) => setPassword(event.target.value)}
+                    onChange={(event) => {
+                      attention.clear('confirmation')
+                      setPassword(event.target.value)
+                    }}
                   />
                   <p className="text-xs text-content-muted">
                     At least {MIN_PASSWORD_LENGTH} characters.
                   </p>
                 </div>
-                <div className="space-y-1">
-                  <label htmlFor="activate-confirm" className="block text-sm font-semibold">
-                    Re-type password
-                  </label>
-                  <Input
-                    id="activate-confirm"
-                    name="new-password-confirmation"
-                    type="password"
-                    autoComplete="new-password"
-                    required
-                    value={confirmation}
-                    onChange={(event) => setConfirmation(event.target.value)}
-                  />
-                </div>
+                <AttentionField
+                  attentionRef={attention.register('confirmation')}
+                  message={attention.messageFor('confirmation')}
+                >
+                  <div className="space-y-1">
+                    <label htmlFor="activate-confirm" className="block text-sm font-semibold">
+                      Re-type password
+                    </label>
+                    <Input
+                      id="activate-confirm"
+                      name="new-password-confirmation"
+                      type="password"
+                      autoComplete="new-password"
+                      required
+                      value={confirmation}
+                      onChange={(event) => {
+                        attention.clear('confirmation')
+                        setConfirmation(event.target.value)
+                      }}
+                    />
+                  </div>
+                </AttentionField>
 
                 {error && (
                   <p

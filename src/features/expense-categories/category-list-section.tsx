@@ -10,6 +10,9 @@ import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { AttentionField } from '@/components/ui/attention-field'
+import { useFieldAttention } from '@/components/ui/use-field-attention'
+import { useChangeGate } from '@/change-gates/context'
 import { LoadingFigures } from '@/components/ui/loading'
 import { Switch } from '@/components/ui/switch'
 import { useAdapters } from '@/data-access'
@@ -41,6 +44,11 @@ export function CategoryListSection({ onChanged }: { onChanged: () => Promise<vo
   const [removing, setRemoving] = useState<ExpenseCategoryChoice | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // A refusal points at its field with field-attention on, and reads at the
+  // foot of the sheet as before with it off (a-refused-save-points-at-the-field).
+  const fieldAttention = useChangeGate('field-attention')
+  const attention = useFieldAttention<'name'>()
+  const { clear: clearAttention } = attention
 
   const load = useCallback(async () => {
     setChoices(await adapter.choices())
@@ -76,12 +84,16 @@ export function CategoryListSection({ onChanged }: { onChanged: () => Promise<vo
     }
   }
 
+  const draftOpen = draft !== null
+  useEffect(() => clearAttention(), [draftOpen, clearAttention])
+
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (!draft) return
     const name = normalizeCategory(draft.name)
     if (!name) {
-      setError('A category needs a name.')
+      if (fieldAttention) attention.flag('name', 'A category needs a name.')
+      else setError('A category needs a name.')
       return
     }
     const saved = await run(
@@ -213,15 +225,23 @@ export function CategoryListSection({ onChanged }: { onChanged: () => Promise<vo
       >
         {draft && (
           <form id="category-choice-form" onSubmit={submit} className="space-y-4" noValidate>
-            <label className="block space-y-1 text-sm font-semibold">
-              Name
-              <Input
-                required
-                value={draft.name}
-                data-testid="category-choice-name"
-                onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-              />
-            </label>
+            <AttentionField
+              attentionRef={attention.register('name')}
+              message={attention.messageFor('name')}
+            >
+              <label className="block space-y-1 text-sm font-semibold">
+                Name
+                <Input
+                  required
+                  value={draft.name}
+                  data-testid="category-choice-name"
+                  onChange={(event) => {
+                    attention.clear('name')
+                    setDraft({ ...draft, name: event.target.value })
+                  }}
+                />
+              </label>
+            </AttentionField>
             <div className="flex items-center justify-between gap-3">
               <span className="text-sm text-content">Ask what it was for</span>
               <Switch

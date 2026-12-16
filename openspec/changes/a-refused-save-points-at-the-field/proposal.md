@@ -61,8 +61,8 @@ Choose at least one outlet for this person.
   is in it, that red border is its focus ring: the usual focus ring is not drawn
   on top of it. Nothing is drawn around the label or the message.
 - **For a group of choices**, the group's own box turns red: a checklist's
-  border, a switch's row. Expense category tiles have no shared box, so each
-  tile's border turns red.
+  border, a switch's row. Expense category tiles get one border round the
+  group, clear until the choice is refused.
 - **Where a field is a pair of boxes** (Loyalty's *5 points for every ₹200*),
   both boxes turn red.
 - **The message sits right under the field**, in red, and **not** at the foot of

@@ -37,10 +37,15 @@ export function CategoryTiles({
     <div
       role="radiogroup"
       aria-labelledby="expense-category-label"
-      className="flex flex-wrap gap-2"
+      // The tiles share one box to outline when the choice is refused: a
+      // border that stays clear until then, its room taken back by the
+      // negative margin so nothing moves (a-refused-save-points-at-the-field,
+      // D2) [owner, 2026-12-16].
+      data-attention-box=""
+      className="-m-[5px] flex flex-wrap gap-2 rounded-2xl border border-transparent p-1"
       data-testid="expense-category-tiles"
     >
-      {tiles.map((name) => {
+      {tiles.map((name, index) => {
         const chosen = name.toLocaleLowerCase() === value.toLocaleLowerCase()
         return (
           <button
@@ -48,6 +53,8 @@ export function CategoryTiles({
             type="button"
             role="radio"
             aria-checked={chosen}
+            // The first tile takes the cursor when the choice is refused.
+            data-attention-focus={index === 0 ? '' : undefined}
             data-testid={`expense-category-tile-${name}`}
             onClick={() => onChange(name)}
             className={cn(

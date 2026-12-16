@@ -466,3 +466,26 @@
     opacity: 0;
   }
 }
+
+/*
+ * A refused field's own box, outlined (a-refused-save-points-at-the-field, D1).
+ *
+ * `data-field-attention` is set by `<AttentionField>` only while it is flagged
+ * with the `field-attention` gate on. The border goes danger and a 1px shadow of the same
+ * colour makes it read heavier without moving anything. The box's own focus
+ * ring is replaced by this, not drawn on top of it, so a flagged box with the
+ * cursor in it has one outline. Unlayered, so it wins over the utilities layer.
+ */
+[data-field-attention]
+  :is(input:not([type='checkbox']):not([type='radio']), select, textarea, [data-attention-box]),
+[data-field-attention]
+  :is(
+    input:not([type='checkbox']):not([type='radio']),
+    select,
+    textarea,
+    [data-attention-box]
+  ):focus-visible {
+  border-color: var(--color-danger);
+  outline: none;
+  box-shadow: 0 0 0 1px var(--color-danger);
+}

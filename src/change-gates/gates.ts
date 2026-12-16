@@ -131,6 +131,21 @@ export const CHANGE_GATES = {
     roundTrip:
       "none: the on path persists only a real sign-in, stored exactly as the off path's Reconnect stores one",
   },
+
+  /**
+   * A form that refuses Save for one field outlines that field's own box,
+   * puts the message under it, scrolls to it only if it is out of view,
+   * focuses it and shakes it once (a-refused-save-points-at-the-field,
+   * design D1–D5). Off, the refusal shows at the foot of the form, and fixed
+   * costs and campaigns keep their frame.
+   */
+  'field-attention': {
+    kind: 'change',
+    code: 'FA',
+    change: 'a-refused-save-points-at-the-field',
+    retireBy: '2027-04-30',
+    roundTrip: 'none: the on path persists nothing; it changes only where a refusal is drawn',
+  },
 } as const satisfies Record<string, ChangeGateDeclaration>
 
 export type ChangeGateKey = keyof typeof CHANGE_GATES

@@ -5,6 +5,9 @@ import { FormSheet } from '@/components/layout/form-sheet'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { AttentionField } from '@/components/ui/attention-field'
+import { useFieldAttention } from '@/components/ui/use-field-attention'
+import { useChangeGate } from '@/change-gates/context'
 import { Money } from '@/components/ui/money'
 import { VegMarker } from '@/components/ui/veg-marker'
 import {
@@ -53,6 +56,10 @@ export function MenuHighlightsCard({
   const [search, setSearch] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // A refusal points at its field with field-attention on, and reads at the
+  // foot of the sheet as before with it off (a-refused-save-points-at-the-field).
+  const fieldAttention = useChangeGate('field-attention')
+  const attention = useFieldAttention<'title'>()
   const items = categories.flatMap((entry) => entry.items)
   const byId = new Map(items.map((item) => [item.id, item]))
   const selected = highlights.itemIds.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []))
@@ -63,6 +70,7 @@ export function MenuHighlightsCard({
     setDraft({ title: highlights.title, itemIds: [...highlights.itemIds] })
     setSearch('')
     setError(null)
+    attention.clear()
     setEditing(true)
   }
 
@@ -77,7 +85,8 @@ export function MenuHighlightsCard({
 
   async function save() {
     if (!draft.title.trim()) {
-      setError('Give this section a name.')
+      if (fieldAttention) attention.flag('title', 'Give this section a name.')
+      else setError('Give this section a name.')
       return
     }
     setSaving(true)
@@ -151,19 +160,27 @@ export function MenuHighlightsCard({
         }
       >
         <div className="space-y-3">
-          <div className="flex items-center gap-3">
-            <label htmlFor="highlight-title" className="text-sm font-semibold text-content">
-              Section name
-            </label>
-            <Input
-              id="highlight-title"
-              className="h-11 min-w-0 flex-1"
-              maxLength={60}
-              value={draft.title}
-              disabled={saving}
-              onChange={(event) => setDraft({ ...draft, title: event.target.value })}
-            />
-          </div>
+          <AttentionField
+            attentionRef={attention.register('title')}
+            message={attention.messageFor('title')}
+          >
+            <div className="flex items-center gap-3">
+              <label htmlFor="highlight-title" className="text-sm font-semibold text-content">
+                Section name
+              </label>
+              <Input
+                id="highlight-title"
+                className="h-11 min-w-0 flex-1"
+                maxLength={60}
+                value={draft.title}
+                disabled={saving}
+                onChange={(event) => {
+                  attention.clear('title')
+                  setDraft({ ...draft, title: event.target.value })
+                }}
+              />
+            </div>
+          </AttentionField>
           {draftItems.length === 0 ? (
             <p className="text-sm text-content-muted">No dishes highlighted yet.</p>
           ) : (

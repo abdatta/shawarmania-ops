@@ -79,6 +79,15 @@ const WORDS: Record<
     offMeans: "Zomato's sign-in shows nothing until it has run out, and then asks for Reconnect.",
     changeNumber: 88,
   },
+
+  'field-attention': {
+    title: 'Field attention',
+    onMeans:
+      'When a form refuses to save, the field at fault is outlined, shows the message under it, scrolls into view and shakes.',
+    offMeans:
+      'When a form refuses to save, the message shows at the foot of the form, and fixed costs and campaigns frame the field as they do today.',
+    changeNumber: 90,
+  },
 }
 
 /**

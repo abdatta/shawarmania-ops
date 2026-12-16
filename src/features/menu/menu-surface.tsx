@@ -13,6 +13,9 @@ import { Card } from '@/components/ui/card'
 import { CategoryInput } from '@/components/ui/category-input'
 import { CategoryMatchDialog } from '@/components/ui/category-match-dialog'
 import { Input } from '@/components/ui/input'
+import { AttentionField } from '@/components/ui/attention-field'
+import { useFieldAttention } from '@/components/ui/use-field-attention'
+import { useChangeGate } from '@/change-gates/context'
 import { TextArea } from '@/components/ui/text-area'
 import { LoadingList, LoadingRegion, Shimmer } from '@/components/ui/loading'
 import { Money } from '@/components/ui/money'
@@ -88,6 +91,10 @@ function OutletMenuSurface({
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [itemFormOpen, setItemFormOpen] = useState(false)
+  // A refusal points at its field with field-attention on, and reads at the
+  // foot of the sheet as before with it off (a-refused-save-points-at-the-field).
+  const fieldAttention = useChangeGate('field-attention')
+  const attention = useFieldAttention<'name' | 'category' | 'price'>()
   const [editing, setEditing] = useState<Tables<'menu_items'> | null>(null)
   const [draft, setDraft] = useState<ItemDraft>(EMPTY_DRAFT)
   const [pendingMatches, setPendingMatches] = useState<CategoryMatch[] | null>(null)
@@ -190,6 +197,7 @@ function OutletMenuSurface({
     setEditing(null)
     setDraft(EMPTY_DRAFT)
     setError(null)
+    attention.clear()
     resetPhoto()
     setItemFormOpen(true)
   }
@@ -205,17 +213,22 @@ function OutletMenuSurface({
       isVeg: item.is_veg,
     })
     setError(null)
+    attention.clear()
     resetPhoto()
     setItemFormOpen(true)
   }
 
-  function firstProblem() {
-    if (!draft.name.trim()) return 'An item needs a name — it is what the bill records.'
+  function firstProblem(): { field: 'name' | 'category' | 'price'; sentence: string } | null {
+    if (!draft.name.trim())
+      return { field: 'name', sentence: 'An item needs a name — it is what the bill records.' }
     if (!draft.categoryName.trim())
-      return 'An item needs a category — that is how the counter groups it.'
+      return {
+        field: 'category',
+        sentence: 'An item needs a category — that is how the counter groups it.',
+      }
     const rupees = Number(draft.price.trim())
     if (!draft.price.trim() || !Number.isFinite(rupees) || rupees < 0) {
-      return 'An item needs a price, as a number of rupees.'
+      return { field: 'price', sentence: 'An item needs a price, as a number of rupees.' }
     }
     return null
   }
@@ -224,7 +237,8 @@ function OutletMenuSurface({
     event.preventDefault()
     const problem = firstProblem()
     if (problem) {
-      setError(problem)
+      if (fieldAttention) attention.flag(problem.field, problem.sentence)
+      else setError(problem.sentence)
       return
     }
     if (!categoryExists) {
@@ -714,41 +728,65 @@ function OutletMenuSurface({
               </Button>
             </div>
           )}
-          <Field label="Name" id="menu-item-name">
-            <Input
-              id="menu-item-name"
-              required
-              value={draft.name}
-              onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-            />
-          </Field>
-          <Field label="Category" id="menu-item-category">
-            <CategoryInput
-              id="menu-item-category"
-              label="Category"
-              value={draft.categoryName}
-              suggestions={suggestions}
-              onChange={(value) => setDraft({ ...draft, categoryName: value })}
-            />
-          </Field>
-          <Field label="Price (₹)" id="menu-item-price">
-            <Input
-              id="menu-item-price"
-              required
-              inputMode="decimal"
-              value={draft.price}
-              onChange={(event) => setDraft({ ...draft, price: event.target.value })}
-            />
-            {priceChanged && (
-              <p
-                data-testid="price-change-warning"
-                className="rounded-lg border border-warning bg-surface-raised p-2 text-xs text-content"
-              >
-                This price applies to bills rung from now on. Every captured line keeps the price it
-                recorded.
-              </p>
-            )}
-          </Field>
+          <AttentionField
+            attentionRef={attention.register('name')}
+            message={attention.messageFor('name')}
+          >
+            <Field label="Name" id="menu-item-name">
+              <Input
+                id="menu-item-name"
+                required
+                value={draft.name}
+                onChange={(event) => {
+                  attention.clear('name')
+                  setDraft({ ...draft, name: event.target.value })
+                }}
+              />
+            </Field>
+          </AttentionField>
+          <AttentionField
+            attentionRef={attention.register('category')}
+            message={attention.messageFor('category')}
+          >
+            <Field label="Category" id="menu-item-category">
+              <CategoryInput
+                id="menu-item-category"
+                label="Category"
+                value={draft.categoryName}
+                suggestions={suggestions}
+                onChange={(value) => {
+                  attention.clear('category')
+                  setDraft({ ...draft, categoryName: value })
+                }}
+              />
+            </Field>
+          </AttentionField>
+          <AttentionField
+            attentionRef={attention.register('price')}
+            message={attention.messageFor('price')}
+          >
+            <Field label="Price (₹)" id="menu-item-price">
+              <Input
+                id="menu-item-price"
+                required
+                inputMode="decimal"
+                value={draft.price}
+                onChange={(event) => {
+                  attention.clear('price')
+                  setDraft({ ...draft, price: event.target.value })
+                }}
+              />
+              {priceChanged && (
+                <p
+                  data-testid="price-change-warning"
+                  className="rounded-lg border border-warning bg-surface-raised p-2 text-xs text-content"
+                >
+                  This price applies to bills rung from now on. Every captured line keeps the price
+                  it recorded.
+                </p>
+              )}
+            </Field>
+          </AttentionField>
           <Field label="Description (optional)" id="menu-item-description">
             <TextArea
               id="menu-item-description"

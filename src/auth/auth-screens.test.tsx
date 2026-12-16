@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { appRoutes } from '@/routes'
+import { ChangeGatesForTest, describeChangeGate } from '@/test/change-gates'
 
 const auth = vi.hoisted(() => {
   class SignInError extends Error {
@@ -442,4 +443,35 @@ describe('activation', () => {
     // And the one route onward.
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in')
   })
+})
+
+describeChangeGate('field-attention', (on) => {
+  it(
+    on
+      ? 'points at the username box when it is not a username'
+      : 'says the username is malformed above Sign in',
+    async () => {
+      const user = userEvent.setup()
+      const router = createMemoryRouter(appRoutes, { initialEntries: ['/sign-in'] })
+      render(
+        <ChangeGatesForTest on={{ 'field-attention': on }}>
+          <RouterProvider router={router} />
+        </ChangeGatesForTest>,
+      )
+      const box = await screen.findByLabelText('Username or email')
+      await user.type(box, 'bad name!')
+      await user.type(screen.getByLabelText('Password'), 'whatever-goes')
+      await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+      if (on) {
+        await waitFor(() => expect(box).toHaveAttribute('aria-invalid', 'true'))
+        expect(box).toHaveFocus()
+        expect(screen.queryByTestId('signin-error')).toBeNull()
+      } else {
+        expect(await screen.findByTestId('signin-error')).toBeInTheDocument()
+        expect(box).not.toHaveAttribute('aria-invalid')
+      }
+      expect(auth.signIn).not.toHaveBeenCalled()
+    },
+  )
 })

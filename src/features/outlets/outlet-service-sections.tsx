@@ -12,6 +12,9 @@ import { useEffect, useState, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { AttentionField } from '@/components/ui/attention-field'
+import { useFieldAttention } from '@/components/ui/use-field-attention'
+import { useChangeGate } from '@/change-gates/context'
 import { LoadingRegion, Shimmer } from '@/components/ui/loading'
 import { MemberMark } from '@/components/ui/member-mark'
 import { Switch } from '@/components/ui/switch'
@@ -25,6 +28,7 @@ import {
   withOrdersSwitched,
   withPackagingSwitched,
   type OutletServiceSettings,
+  type ServiceSettingsProblem,
   type PackagingMode,
 } from '@/domain'
 import { OutletSection } from '@/features/outlets/outlet-section'
@@ -165,6 +169,21 @@ export function OutletServiceShimmer({ withDiscounts = false }: { withDiscounts?
   )
 }
 
+/**
+ * Whether a refusal is about the price box, with field-attention on
+ * (a-refused-save-points-at-the-field, D3). The others are combinations of
+ * switches, which stay above Save.
+ */
+const PROBLEM_FIELD: Record<ServiceSettingsProblem, boolean> = {
+  tables_without_dine_in: false,
+  packaging_price_without_charge: false,
+  packaging_without_takeaway: false,
+  packaging_price_required: true,
+  packaging_price_not_whole_rupees: true,
+  packaging_price_too_low: true,
+  gold_waiver_without_charge: false,
+}
+
 function settingsKey(s: OutletServiceSettings): string {
   return [
     s.collectCustomerDetails,
@@ -222,6 +241,10 @@ function OrdersSection({
     stored.packagingPricePaise === null ? '' : String(stored.packagingPricePaise / 100),
   )
   const [error, setError] = useState<string | null>(null)
+  // A refusal of the price points at its box with field-attention on, and reads
+  // above Save as before with it off (a-refused-save-points-at-the-field).
+  const fieldAttention = useChangeGate('field-attention')
+  const attention = useFieldAttention<'price'>()
   /*
     The Save bar's own story after the tap: writing, then the outcome held long
     enough to read, then folding away. `settling` is the fold, with the outcome
@@ -266,13 +289,16 @@ function OrdersSection({
   function change(update: Partial<OutletServiceSettings> | OutletServiceSettings) {
     setDraft((current) => ({ ...current, ...update }))
     setError(null)
+    attention.clear()
   }
 
   /** Resolves false when nothing was saved, with the reason shown here. */
   async function submit(): Promise<boolean> {
     const problem = serviceSettingsProblem(next)
     if (problem !== null) {
-      setError(SERVICE_SETTINGS_PROBLEM_MESSAGES[problem])
+      if (fieldAttention && PROBLEM_FIELD[problem]) {
+        attention.flag('price', SERVICE_SETTINGS_PROBLEM_MESSAGES[problem])
+      } else setError(SERVICE_SETTINGS_PROBLEM_MESSAGES[problem])
       return false
     }
     setPhase('saving')
@@ -317,6 +343,7 @@ function OrdersSection({
   function cancel() {
     resetTo(stored)
     setError(null)
+    attention.clear()
   }
 
   return (
@@ -475,26 +502,32 @@ function OrdersSection({
                           />
                         }
                       />
-                      <SettingTile
-                        depth={3}
-                        icon={IndianRupee}
-                        caption={priceCaption}
-                        hint="Whole rupees"
-                        control={
-                          <NumberBox
-                            id={`${id}-price`}
-                            label={priceCaption}
-                            prefix="₹"
-                            value={priceText}
-                            onChange={(value) => {
-                              setPriceText(value)
-                              setError(null)
-                            }}
-                            testId="service-packaging-price"
-                            disabled={busy}
-                          />
-                        }
-                      />
+                      <AttentionField
+                        attentionRef={attention.register('price')}
+                        message={attention.messageFor('price')}
+                      >
+                        <SettingTile
+                          depth={3}
+                          icon={IndianRupee}
+                          caption={priceCaption}
+                          hint="Whole rupees"
+                          control={
+                            <NumberBox
+                              id={`${id}-price`}
+                              label={priceCaption}
+                              prefix="₹"
+                              value={priceText}
+                              onChange={(value) => {
+                                setPriceText(value)
+                                setError(null)
+                                attention.clear('price')
+                              }}
+                              testId="service-packaging-price"
+                              disabled={busy}
+                            />
+                          }
+                        />
+                      </AttentionField>
                       {goldShown && (
                         <SettingTile
                           depth={3}
