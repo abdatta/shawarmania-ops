@@ -209,6 +209,8 @@ Twelve minutes, four roles, no preparation. **Start by getting the link** — se
 
 Press **Start again** in the banner first if anybody has used this tab before you.
 
+**A refused save points at the field** (#90). On any of the owner's add sheets, Add outlet for one, press the save button with nothing typed: the first box missing a value turns red, says why underneath, and takes the cursor. Turn `field-attention` off on the Change gates page to see the old sentence at the foot of the sheet instead.
+
 **1 — The owner, and why any of this exists** (`/demo/owner`)
 
 Both outlets are on one screen. Read the two sales figures aloud: they are different, because the two shops are. Point at Kalyani's attention line — *arrivals waiting for approval*, *drawer ₹240 short* — and say that none of it was typed anywhere; each is a count of rows the audience is about to see.

@@ -163,7 +163,8 @@ managed outlet and sees the outlet as fixed. Name-only edits may occur during a
 live shift. Changing the outlet opens a confirmation naming the tablet, source
 and destination, then requires an active source and destination, no live shift
 or pending request, a fresh report of zero unresolved work, and a unique
-destination name. A refusal keeps the sheet open with its actionable reason.
+destination name. A refusal keeps the sheet open with its actionable reason, which
+reads at the foot of the sheet.
 Success immediately regroups the card, preserves the device session and needs
 no setup code; only current and future context changes, so historical rows stay
 with their recorded outlet and the transferred device cannot read its former
