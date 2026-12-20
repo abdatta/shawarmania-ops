@@ -1833,44 +1833,91 @@ Deliberately minimal at this scale — the useful signals are operational rather
   spends it long before the business grows into it. See below for how to find
   out which endpoint is spending it.
 - **Log volume**: see below. From 2027 the Free plan allows 1 GB of log
-  ingestion a month and 100 GB of log reading.
+  ingestion a month; production keeps errors only to stay well under it.
 - Supabase's built-in error and usage dashboards cover the rest.
 
 ### Supabase log volume
 
-Two meters on Organization → Usage → **Logs**, both enforced from the start of
-2027. **Log ingestion** is what Supabase writes: 1 GB a month on Free, and going
-over puts a Free project under the Fair Use Policy. **Log query** is what anybody
-reads back — the dashboard, the Management API, an agent — and on Free it is 100
-GB a month; going over gives the *next* month one hour of retention and ten
-queries a minute, and a second month over cuts log access off.
+Two meters on Organization → Usage → **Logs**. **Log ingestion** is what
+Supabase writes: 1 GB a month on Free, billed from the end of a grace period in
+early 2027 (no exact date announced); a Free organisation over it gets a notice
+to the billing email and a grace period under the Fair Use Policy. **Log query**
+is what anybody reads back — the dashboard, the Management API, an agent — and
+on Free it is 100 GB a month; Supabase over-counts it and has postponed its
+enforcement with no date.
 
-**Where ingestion comes from.** Measured 15 October 2026: about 96% is the API
-gateway, one ~2.8 KB line per request the app makes (about 30,000 a day then).
-Postgres is about 2.5%, almost all of it `pg_cron` announcing its every-minute
-job. Nothing in Supabase's settings trims the gateway line; the only lever is
-fewer requests ([How a screen keeps its data fresh](ARCHITECTURE.md#how-a-screen-keeps-its-data-fresh)).
-The Postgres log settings Supabase's guide points at are all platform defaults
-here and already quiet: `log_statement = ddl`, `log_min_duration_statement = -1`,
-pgAudit off, connections not logged. Leave `log_min_messages` at `warning`: a
-statement timeout (SQLSTATE 57014) is an `ERROR`, and it was the evidence on 12
-October.
+**Production keeps errors only (since 19 December 2026).** Project Settings →
+General → **Logs** → *Log volume control* is set to **Errors Only**, a
+Supabase feature preview. It keeps Postgres lines of severity `ERROR` and above
+and API gateway responses of 400 and above, and drops everything else from
+those two sources before it is counted. Auth, Realtime, Storage, Edge Function
+and pooler logs are kept in full. Checked on production the evening it was
+turned on: a `RAISE WARNING` and a `RAISE LOG` were dropped, an `ERROR` was
+kept, and the every-minute `pg_cron` lines stopped. Before it, about 96% of
+ingestion was one ~2.8 KB gateway line per successful request (about 30,000 a
+day in October, 22,600 on 18 December) and most of the rest was `pg_cron`.
 
-**The one Postgres setting worth turning** is `cron.log_statement`, about 2,900
-lines a day. Every run is already in `cron.job_run_details`, kept a week by
-`cron-run-history-keeps-a-week`, longer than Free's one day of logs. It is
-production configuration, not a migration, and the owner's call:
+What this gives up, and what to do instead:
 
-```bash
-npx supabase postgres-config update --config cron.log_statement=off --project-ref iefcidjbfnmsiqithqbj
+- **Per-request detail** (which path, from which IP, how big) is gone from the
+  gateway logs. Each tablet's minute is kept, as the *tablet-minute* line below,
+  while its gate is on. For an incident like 12 October that needs the requests
+  themselves, switch the setting to **All**, reproduce or wait, read, and switch
+  back. The setting only affects lines written after it changes.
+- **Slow but successful requests** leave no line. Statement timeouts (SQLSTATE
+  57014) are `ERROR`s and are kept, which was the evidence on 12 October.
+- **Postgres `WARNING`, `NOTICE` and `LOG` lines** are dropped, so a
+  `RAISE WARNING` in a function reaches nobody. Leave `log_min_messages` at
+  `warning`.
+- **Egress attribution** reads the gateway's successful lines: switch to
+  **All** for a day before following [Attributing an egress spike](#attributing-an-egress-spike).
+
+The Postgres log settings Supabase's guide points at are platform defaults here
+and already quiet (`log_statement = ddl`, `log_min_duration_statement = -1`,
+pgAudit off). `cron.log_statement` no longer matters: its lines are `LOG` and
+are dropped.
+
+**The tablet-minute line** *(the-logs-keep-each-tablets-minute)*. While the
+`ops` gate **Tablet minute in the logs** (`tablet-minute-log`, *TM*) is on, the
+`pg_cron` job `tablet-minute-log` raises one deliberate `ERROR` a minute,
+SQLSTATE `TM001`. It names every tablet still in service that reported in the
+last twelve hours, from its last health report:
+
+```
+tablet-minute: Shawarmania Kalyani/Counter c1f19c32·TX 42 req 0 failed slowest 812 ms 14 s ago | …
 ```
 
-Undo by setting it back to `on`. It may restart the database, so not while the
-counter trades.
+A report older than two minutes reads `silent 25 min`. When no tablet has
+reported for fifteen minutes the job raises nothing, so a shut shop costs
+nothing. It is not a fault. It is an error only because Errors Only keeps
+nothing else, and it stands in for the request timeline the gateway lines gave.
+With the shop open all day it is at most 1,440 lines a day, about 30 to 50 MB a
+month. Turn the gate off on the Change gates page to stop it within the minute,
+for instance if Supabase starts billing ingestion or Errors Only leaves Free.
 
-**Measuring it.** One query over a day, grouped by source, says where the volume
-is; group `edge_logs` by `request.path` and `request.headers.cf_connecting_ip`
-to see which device asks for what. That is how the 15 October numbers were read.
+- **The timeline**, over a narrow window as always:
+
+  ```sql
+  select timestamp, event_message
+  from logs
+  where source = 'postgres_logs' and event_message like 'tablet-minute:%'
+  order by timestamp
+  ```
+
+- **Real errors only**: add `and event_message not like 'tablet-minute:%'` to
+  any `postgres_logs` search, or count by `parsed.error_severity` knowing that
+  about one `ERROR` a minute is this line. Supabase's own error charts count it
+  too.
+- **The last hour without a log query**: each run's record keeps the line, and
+  the read-only SQL endpoint reads it:
+  `select start_time, return_message from cron.job_run_details where jobid =
+  (select jobid from cron.job where jobname = 'tablet-minute-log') order by
+  start_time desc limit 60`.
+
+**Measuring it.** Usage → *Log Ingestion per day*; hover a bar for the day's
+figure. To see what a day is made of, one query grouped by `source`, then
+`edge_logs` by `response.status_code` and `postgres_logs` by
+`parsed.error_severity`.
 
 **Reading logs within the query allowance.** A query is charged for what it
 scans, which is mostly its time window: on 12 October about eighty incident
@@ -1884,9 +1931,10 @@ So:
 - Do not re-run a wide query to look at it again, and never poll the logs
   endpoint from a script. Anything continuous belongs in a log drain.
 
-**Whether to stay on Free** is an open decision until 31 December 2026: what
-has been asked of Supabase, what they have said, and what is still owed are
-kept in
+**Whether to stay on Free**: with errors only, ingestion should sit far under
+1 GB, so the answer is Free unless Supabase takes the control away from Free
+plans. What has been asked of Supabase, what they have said, and what is still
+owed are kept in
 `openspec/changes/archive/2026-10-30-the-app-asks-the-server-less/log-quota-status.md`.
 It travelled with the change when it archived, and is still the running record:
 append to its timeline whenever something moves.
@@ -1902,7 +1950,9 @@ The tooltip splits it by PostgREST, Realtime, Auth, Functions and Storage. Only
 one of those is ever the answer; on the day above PostgREST was 99.2%, which
 ruled out realtime and the aggregator sync before any code was read.
 
-**2. Which endpoint.** Dashboard → **Logs** → *Explorer*. `response.headers.
+**2. Which endpoint.** Production keeps errors only, so first set Project
+Settings → **Logs** to **All** and let a day of traffic arrive (set it back
+afterwards). Then Dashboard → **Logs** → *Explorer*. `response.headers.
 content_length` is absent on chunked responses — exactly the large ones — so
 rank by rows returned via `content_range` instead of by bytes:
 
@@ -2008,7 +2058,10 @@ still refuses over it.
 run to `cron.job_run_details`; `cron-run-history-keeps-a-week` deletes rows older
 than seven days each morning at 05:00 IST. A week is enough to answer "did it run
 last night?". If the database grows unexpectedly, check that job is still
-scheduled before anything else.
+scheduled before anything else. One exception: `tablet-minute-log` keeps one
+hour, trimmed by `tablet-minute-log-keeps-an-hour` at minute 7 of each hour,
+and each of its runs reads **failed** by design while its gate is on (see
+*The tablet-minute line*). A failed run of any other job is a real failure.
 
 **How often did the counter forget the Prepared tick?** Every order the day
 change finished says so. Counting started at #69's deploy:

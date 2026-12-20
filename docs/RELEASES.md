@@ -139,7 +139,9 @@ by the command and not by a gate ([the worked example](#a-commands-variant-reach
 **Expiry and the cap.** Every `change` gate carries `retireBy`; lint warns from
 that date and fails fourteen days after. At most five `change` gates that depend
 on nothing are declared at once — every live gate doubles what must be tested.
-An `ops` gate is a permanent switch, rare, and its declaration says why. The
+An `ops` gate is a permanent switch, rare, and its declaration says why
+(`tablet-minute-log` is the first: whether its log line is worth its volume
+turns on Supabase's Free-plan terms, which have no date). The
 `probe` is the one **self-test** gate (`selfTest: true`): the switch the gate
 system's own tests turn, with no toggle point, no `retireBy`, and no place in the
 count of five.
@@ -298,6 +300,11 @@ request. Every gate's page lists every tablet, grouped by outlet: *running* this
 gate's current answer or still *waiting* for a free moment to reload into it,
 *38 requests · 0 failed · slowest 0.4 s · 20 s ago*, or *Silent* after two
 minutes without a report.
+
+The page shows only each tablet's latest minute. While the `ops` gate
+**Tablet minute in the logs** (`tablet-minute-log`) is on, the database also
+writes every tablet's minute to the logs, so the last day can be read back
+([Operations](OPERATIONS.md#supabase-log-volume), *The tablet-minute line*).
 
 The report also brings back every gate's answer, and the tablet stops reading the gates on its own each minute: one
 request a minute where there were two. A turn still reaches a tablet within

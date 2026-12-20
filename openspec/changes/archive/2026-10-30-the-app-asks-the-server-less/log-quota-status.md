@@ -116,6 +116,65 @@ database and 402 responses, any of which stops the counter.
   gate's retirement (`retire-fewer-requests`) keeps the on path for good. The
   cycle's ingestion is still worth reading on the Usage page after 27 November,
   for the Free-or-Pro decision rather than for the change.
+- **2026-10-23**: leizerbeam pointed every other #50925 commenter to #51817
+  and Kemal's mock, which he called a proposed "Debug mode".
+- **2026-10-26**: a person on the support ticket (SU-509082, David
+  Whittington) answered both questions. No enforcement date yet; the grace
+  period runs through the start of 2027; a Free organisation over quota gets a
+  notice to the billing email and a grace period under the Fair Use Policy,
+  "rather than an immediate cutoff"; usage during the soft launch has no
+  effect once it ends. No gateway filter yet, but more log controls are
+  planned during the grace period. Supabase closed the ticket on 27 October.
+- **2026-11-03**: Kemal summarised our and Fab-Ver's answers on #51817 (min
+  keeps 4xx/5xx and slow requests; preflights below max; on Free, stopping
+  ingest must never pause, go read-only or return 402s; per-day ingest on the
+  usage page; the control before enforcement). No timeline.
+- **2026-11-04 to 05**: leizerbeam on #50925: Log Query has known
+  over-reporting and its enforcement moves later than ingest's; nothing
+  recorded in the soft launch is charged or enforced.
+- **2026-11-06**: `smeubank` (Supabase) on #51817: the enforcement date is
+  still being discussed, and the grace period will be long enough to react.
+- **27 Oct to 27 Nov cycle**: about 1.32 GB ingested (average 43 MB a day,
+  peak 66.5 MB on 4 November). Over the 1 GB line, by about a third.
+- **2026-12-15**: Supabase merged the Studio side of a per-project **Log
+  volume control** (supabase/supabase #53002 and #53869): *All* or *Errors
+  Only*, saved through a new log-settings endpoint. Kemal's draft docs,
+  supabase/supabase #54960, say *Errors Only* keeps Postgres errors and API
+  gateway 4xx/5xx only (slow successful requests are not kept), that dropped
+  events are not counted toward Logs Ingest, and that it arrives as a beta
+  feature preview. The docs PR stays a draft until the backend filtering ships;
+  that work has no public PR yet. Not offered in our dashboard's feature
+  previews on 18 December. Nothing says yet whether it reaches the Free plan.
+- **2026-12-18**: current cycle (27 Nov to 27 Dec) at about 746 MB after 22
+  days, about 34 MB a day, so about 1.0 GB for the cycle: on the line. The
+  usage page still says ingest billing starts "after the grace period ends in
+  early 2027" and Log Query enforcement "will be announced at a future date".
+  The Monday `supabase-logs-followup` task no longer exists on this PC.
+- **2026-12-18, evening (UTC)**: **Log Volume Control is live as a feature
+  preview, and it shows on our Free project.** Supabase merged the docs
+  (#54960) at 20:11 UTC and the preview toggle (#55434) on 17 December. At
+  21:15 to 21:20 UTC leizerbeam replied across #50925, the first reply
+  [tagging us](https://github.com/supabase/supabase/discussions/50925#discussioncomment-20527336):
+  the preview opened today, it starts with *Errors Only*, which removes most
+  API gateway ingest, and finer controls come later. He also edited the
+  announcement itself to list it. Nothing we posted prompted it: our last post
+  was 22 October; this was their launch. The preview says it applies to the
+  Postgres and Cloudflare (gateway) sources first. Still unanswered: whether
+  it stays on Free after the preview and once enforcement starts.
+- **2026-12-19, about 18:05 UTC**: on the owner's word, production switched to
+  **Errors Only** (feature preview enabled, Project Settings → Logs, saved, and
+  still selected after a reload). The 24 hours before: 22,572 gateway lines
+  (22,522 of them under 400; only one 4xx) and 3,772 Postgres lines (3,758
+  `LOG`, nearly all `pg_cron`; 14 `ERROR`, all *canceling statement due to
+  user request*). Everything else together was about 650 lines. Checked within
+  minutes: the per-minute `pg_cron` lines stopped; tagged probes showed a
+  `RAISE WARNING` and a `RAISE LOG` dropped and an `ERROR` kept. Expected
+  ingest: a few MB a day instead of about 30. `docs/OPERATIONS.md` → *Supabase
+  log volume* now describes the setting and what it gives up.
+- **Next**: a one-time task, `supabase-errors-only-reply` (21 December, the
+  owner's PC), reads 20 December's ingest, drafts a short reply to
+  leizerbeam with the percentage drop and the Free-plan question, and posts
+  only after the owner says yes.
 
 ## Open items
 
@@ -125,8 +184,10 @@ database and 402 responses, any of which stops the counter.
 - **leizerbeam's answer on #50925**: whether the verbosity control reaches the
   Free plan, and before enforcement. If three weeks pass with nothing, a short,
   friendly follow-up in the same sub-thread, approved by the owner first.
-- **A person on the support ticket.** Supabase owes us an answer to the two
-  questions. Nudge politely in the same thread if two weeks pass with nothing.
+- **Log volume control on Free.** On in production since 19 December. Still
+  unknown: whether Free keeps it after the preview. The reply asking is due
+  after 20 December's figure.
+- ~~A person on the support ticket~~: answered 26 October, closed.
 - **Read the 27 October to 27 November cycle** on the Usage page once it
   closes: the first full cycle with `fewer-requests` on. Per order it works
   (−35% on 22 October), but busier trading keeps the day at about 90 MB, so this
