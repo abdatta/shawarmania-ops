@@ -94,3 +94,22 @@ describeChangeGate('probe', (on) => {
     else expect(copied).not.toContain('PB')
   })
 })
+
+/**
+ * `tablet-minute-log` is read only in the database (the-logs-keep-each-tablets-
+ * minute, D4): the one thing it changes on a tablet is that the tablet's build
+ * code names it, which is also how the line in the logs names the gates a
+ * tablet runs.
+ */
+describeChangeGate('tablet-minute-log', (on) => {
+  it(on ? 'names TM in the build code' : 'leaves TM out of the build code', () => {
+    render(
+      <ChangeGatesForTest on={{ 'tablet-minute-log': on }}>
+        <BuildVersion />
+      </ChangeGatesForTest>,
+    )
+    const stamp = screen.getByTestId('build-version')
+    expect(stamp).toHaveAttribute('data-build-code', on ? `${BUILD_SHA}·TM` : BUILD_SHA)
+    expect(stamp).not.toHaveTextContent('TM')
+  })
+})

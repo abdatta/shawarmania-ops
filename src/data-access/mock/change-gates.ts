@@ -88,6 +88,15 @@ const WORDS: Record<
       'When a form refuses to save, the message shows at the foot of the form, and fixed costs and campaigns frame the field as they do today.',
     changeNumber: 90,
   },
+
+  'tablet-minute-log': {
+    title: 'Tablet minute in the logs',
+    onMeans:
+      "Once a minute the database writes one log line, kept by Errors Only, naming each tablet's last report: build, requests, failures, slowest request and age.",
+    offMeans:
+      'The database writes no tablet line, and tablet health is seen only live on the Change gates page, as today.',
+    changeNumber: null,
+  },
 }
 
 /**

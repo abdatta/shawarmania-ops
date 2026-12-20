@@ -7366,6 +7366,7 @@ export type Database = {
         Args: { p_month: string; p_outlet_id: string }
         Returns: Json
       }
+      log_tablet_minute: { Args: never; Returns: undefined }
       manager_cancel_billing_order: {
         Args: {
           p_command_id?: string

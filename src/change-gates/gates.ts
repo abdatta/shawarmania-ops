@@ -146,6 +146,23 @@ export const CHANGE_GATES = {
     retireBy: '2027-04-30',
     roundTrip: 'none: the on path persists nothing; it changes only where a refusal is drawn',
   },
+
+  /**
+   * Once a minute the database writes one `ERROR` log line, SQLSTATE `TM001`,
+   * beginning `tablet-minute:`, naming each tablet's last health report, so
+   * production's Errors Only log setting keeps a day's look-back of what each
+   * tablet was doing (the-logs-keep-each-tablets-minute, design D1–D5). Read
+   * only by `log_tablet_minute()` in the database; nothing in the app reads it.
+   * Off, no line is written.
+   */
+  'tablet-minute-log': {
+    kind: 'ops',
+    code: 'TM',
+    change: 'the-logs-keep-each-tablets-minute',
+    reason:
+      "whether a line a minute is worth its log volume depends on Supabase's Free-plan terms for log ingestion and Errors Only, which have no date, so the switch outlives the change",
+    roundTrip: 'none: the on path persists nothing; its scheduler records expire within the hour',
+  },
 } as const satisfies Record<string, ChangeGateDeclaration>
 
 export type ChangeGateKey = keyof typeof CHANGE_GATES
