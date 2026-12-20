@@ -1891,8 +1891,9 @@ A report older than two minutes reads `silent 25 min`. When no tablet has
 reported for fifteen minutes the job raises nothing, so a shut shop costs
 nothing. It is not a fault. It is an error only because Errors Only keeps
 nothing else, and it stands in for the request timeline the gateway lines gave.
-With the shop open all day it is at most 1,440 lines a day, about 30 to 50 MB a
-month. Turn the gate off on the Change gates page to stop it within the minute,
+Each run is one `postgres_logs` record of about 1 KB (measured on staging,
+20 December 2026), so at most 1,440 a day, about 43 MB a month with the tablets
+on all day. Turn the gate off on the Change gates page to stop it within the minute,
 for instance if Supabase starts billing ingestion or Errors Only leaves Free.
 
 - **The timeline**, over a narrow window as always:

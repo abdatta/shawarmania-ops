@@ -63,8 +63,8 @@ history is kept one hour, not a week (D5). Nothing new is stored.
 ## 3. Verify
 
 - [x] 3.1 Run the quick gates and the db gates from `verify.yml` locally.
-- [ ] 3.2 Push to `stage`. Let staging CI run the browser suites.
-- [ ] 3.3 On staging, turn the gate on with `change_gate_force`. Open a staging
+- [x] 3.2 Push to `stage`. Let staging CI run the browser suites.
+- [x] 3.3 On staging, turn the gate on with `change_gate_force`. Open a staging
   counter for two minutes. Read `postgres_logs` over a ten-minute window
   (narrow, per `docs/OPERATIONS.md` → *Reading logs within the query
   allowance*):

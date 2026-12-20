@@ -41,9 +41,13 @@ raise exception using
 - **The line is capped at 2,000 characters.** Eight tablets fit in roughly 800.
   The cap stops a crowd of tablets from making the line huge.
 - With `log_min_error_statement = error`, Postgres also logs the failing
-  statement (`select public.log_tablet_minute()`). That is at most one more
-  short line. The staging check (tasks 3.3) reads which it is, and the doc
-  records the real count.
+  statement (`select public.log_tablet_minute()`). **Measured on staging on 20
+  December 2026 (tasks 3.3): one `postgres_logs` record a run**, with the
+  context and statement inside it, `parsed.sql_state_code` `TM001`, about 1 KB
+  with one tablet named (each more adds about 90 bytes). A minute's line every
+  minute is then about 1.4 MB a day, 43 MB a month, the top of the proposal's
+  estimate. pg_cron's own `cron job N starting` line is `LOG`, and Errors Only
+  drops it (staging keeps All, so it showed there).
 
 **When there is nothing to say, the job writes nothing.** If no tablet still in
 service has a report newer than fifteen minutes, the function returns normally:
