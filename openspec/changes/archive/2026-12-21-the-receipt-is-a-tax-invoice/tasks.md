@@ -75,7 +75,7 @@ goes below the total, never above it (sketch).
   Worker calls v2 with a v1 fallback, and draws the label, the GSTIN, the GST
   section and the registered address from `tax_invoice` on the page and the PDF,
   with `content.test.ts` holding both to the same strings. Its own tasks.
-- [ ] 5.2 Release order: the Worker first (it falls back to v1), then this
+- [x] 5.2 Release order: the Worker first (it falls back to v1), then this
   repository's Promote. Either order works; that one leaves no window where the
   gate could be on with nothing drawing it.
 
@@ -117,7 +117,7 @@ goes below the total, never above it (sketch).
   December yet, the row's address was corrected from the café's B-10/265 to
   the registered A-10/399, with the append-only trigger held off for that one
   guarded update and restored.)_
-- [ ] 6.5 **PHASE GATE** (ROADMAP #87): with `tax-invoice` on, a Kalyani Cafe
+- [x] 6.5 **PHASE GATE** (ROADMAP #87): with `tax-invoice` on, a Kalyani Cafe
   bill's online receipt and its PDF read "Tax invoice", carry GSTIN
   19ABAFD3896L1ZV under the outlet's name and state the GST included in the
   total as taxable value, CGST and SGST that add back to it exactly, with SAC
@@ -134,3 +134,9 @@ goes below the total, never above it (sketch).
   A-10/399 in the small print. The day's 22 bills run 3375–3396 on from 3374,
   no gap, none cancelled. Still to see: a cancelled bill, a manager's bill
   detail, and the pull.)_
+
+  _(21 December: archived on the owner's word. `tax-invoice` has been on in
+  production since 30 November 20:22 UTC, its one event in `change_gate_events`;
+  every Cafe bill from #1 is a tax invoice. **It was never pulled**, which under
+  the owner's rule of 30 October holds nothing: the owner waived the pull and
+  asked for the archive.)_

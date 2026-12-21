@@ -36,6 +36,9 @@ No table is added, so there is no isolation test to pair.
 
 ## 6. PHASE GATE
 
-- [ ] 6.1 Before Promote: quick gates as `verify.yml` lists them, the unit suite, both browser suites both ways on Staging; screenshots of Overview with a high, a medium and a routine row for the owner.
-- [ ] 6.2 After Promote: Overview in production reads Zomato's real state (it is signed out on 14 December 2026, so *Zomato signed out · N days ago* in orange until Reconnect).
-- [ ] 6.3 Real use, then the owner calls the archive. (No gate, so no pull.)
+- [x] 6.1 Before Promote: quick gates as `verify.yml` lists them, the unit suite, both browser suites both ways on Staging; screenshots of Overview with a high, a medium and a routine row for the owner.
+- [x] 6.2 After Promote: Overview in production reads Zomato's real state (it is signed out on 14 December 2026, so *Zomato signed out · N days ago* in orange until Reconnect).
+- [x] 6.3 Real use, then the owner calls the archive. (No gate, so no pull.)
+
+  _(21 December: in production since 14 December (main 12f97886), a week of
+  real use on Overview; archived on the owner's word. No gate, so no pull.)_
