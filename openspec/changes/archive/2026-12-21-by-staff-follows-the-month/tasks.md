@@ -171,8 +171,16 @@ Read `proposal.md` and `design.md` first. The owner's decisions and the rejected
 
 ## 11. PHASE GATE
 
-- [ ] 11.1 Release and verify:
+- [x] 11.1 Release and verify:
   - quick gates (as `verify.yml` lists them), the new pgTAP file, and the attendance unit and component suites green locally, both ways;
   - push to `stage`; Staging green both ways, and the staging build carries the commit;
   - after Promote, the owner turns `staff-months` on at a quiet hour and checks production. December has no Naresh; October offers him; next from his October is greyed out; By day for November does not list him;
   - pull it once (off and on again) before archive.
+
+  _(21 December: `staff-months` on in production since 14 December 05:20 IST,
+  its one event in `change_gate_events`. Checked in the owner's browser on
+  build 37a951f2: December offers Ariful, Astaful, Priyanka and Santu, no
+  Naresh; October offers Naresh, his calendar ends on 27 October, and Next
+  month stays on October; By day for 26 November does not list him. **It was
+  never pulled**, which under the owner's rule of 30 October holds nothing:
+  the owner waived the pull and called the archive.)_

@@ -1497,14 +1497,11 @@ real thing.
 
 The view SHALL additionally list any person carrying a recorded row on the day
 shown, whatever assignment they hold, so that every recorded day is visible and
-every count computed from rows can be settled. A person whose account is
-deactivated SHALL be listed at an outlet on a day with no row only where their
-account was deactivated after that outlet's arrival deadline on that business
-day, since before it they could still have checked in and after it they could
-not; they SHALL NOT be listed on a day with no row otherwise. An outlet with no
-arrival deadline SHALL count from the start of its business day. An inactive
-account whose moment of deactivation is not recorded SHALL be listed as an
-active one is.
+every count computed from rows can be settled. A person SHALL be listed at an
+outlet on a day with no row only where their account was switched on that day
+(*A day is a person's only while their account was switched on*): a day after a
+current deactivation, or inside a break a reactivation has since closed, SHALL
+NOT list them unless it carries a row.
 
 The count of days waiting for approval SHALL be stated on the view as a badge
 against the business day it belongs to, so a manager learns of them without
@@ -1646,9 +1643,9 @@ action SHALL offer nothing to open.
 
 #### Scenario: Reactivating lists them again from the day it happens
 
-- **WHEN** the Biller is reactivated on 20 October
+- **WHEN** the Biller is reactivated at 10:00 on 20 October
 - **THEN** they are listed on 20 October and after, and the days from 13 to 19
-  October with no row list them again as days with nothing recorded
+  October with no row still do not list them, because the break is remembered
 
 ### Requirement: The roll-call's people are the people the reader may see
 
@@ -1697,8 +1694,18 @@ axis alone.
 summary exists so somebody can work out pay by hand and pay is monthly; every
 absence in the list is derived from the period's bounds, so an arbitrary span
 would produce an arbitrary absence count indistinguishable from a meaningful
-one. The control SHALL move a month at a time and SHALL NOT reach a month that
-has not begun.
+one. The control SHALL NOT reach a month that has not begun.
+
+**On By staff the month control SHALL follow the person being read.** Its
+previous and next SHALL move to that person's nearest earlier or later month
+they are offered for, skipping any month they are not, and SHALL be unavailable
+where no such month exists. **The month's name SHALL be a button that opens a
+month picker**: one year at a time, its twelve months in a grid, with controls
+to change the year, over the months from the earliest month anybody at the
+selected outlets was staff through the current month. With a person shown,
+only the months that offer them SHALL be choosable; with nobody shown, every
+one of those months SHALL be. A month nobody offered today was staff in SHALL
+be reachable through a person who was staff in it.
 
 The by-staff read SHALL span every outlet the reader may see, and the set of
 those outlets SHALL be resolved in the database from the reader's own live
@@ -1710,25 +1717,107 @@ at, by the surface or by a hand-crafted request. **The outlet selection SHALL
 NOT be named in that read**, so it can neither widen what comes back nor
 contradict the policy that decides it.
 
-**The outlet selection SHALL narrow who the by-staff axis offers**, to people
-holding a staff assignment at a selected outlet, and SHALL NOT narrow anything
-else about the axis. In particular a selected person's month SHALL continue to
-be assembled against every outlet the reader may see, so a person who moved
-between outlets inside the period reads as one continuous month rather than two
-partial ones. Where the selection leaves nobody to offer, the axis SHALL say so
-rather than present an empty control.
+**The by-staff axis SHALL offer the people who were staff at a selected outlet
+during the month on screen**, and nobody else. A person is offered for a month
+when one of their staff assignments at a selected outlet, live or ended,
+covers at least one business date of that month on which their account was
+switched on (*A day is a person's only while their account was switched on*).
+Whether an assignment is live today SHALL NOT decide it: somebody deactivated
+and never removed is not offered for a month after their deactivation,
+somebody removed is still offered for every month their assignment covered,
+and a month spent wholly inside a break between a deactivation and a
+reactivation offers them for nothing. Who is offered SHALL be decided from the
+people and assignments the reader may already read, and this requirement SHALL
+NOT widen which people those are.
 
-**A person the selection has narrowed away SHALL NOT remain the subject of the
-read.** Where the person being read holds no staff assignment at any selected
-outlet, the axis SHALL move to somebody it is offering, so the days on screen
-always belong to a person the control names.
+The outlet selection SHALL NOT narrow anything else about the axis. In
+particular a selected person's month SHALL continue to be assembled against
+every outlet the reader may see, so a person who moved between outlets inside
+the period reads as one continuous month rather than two partial ones.
+
+**The period control SHALL stay on screen whoever is offered.** Where the
+outlet selection and the month leave nobody to offer, the axis SHALL say so for
+that month and SHALL still let the reader move to another month, rather than
+present an empty control or a screen with no way out.
+
+**A person who is not offered SHALL NOT remain the subject of the read.** Where
+the person being read is not offered for the selected outlets and month, the
+axis SHALL move to somebody it is offering, so the days on screen always belong
+to a person the control names. The reader's choice SHALL be remembered while
+they stay on the axis, so returning to a month where that person is offered
+reads them again.
 
 #### Scenario: The outlet selection narrows the person picker
 
 - **WHEN** a reader who may see two outlets selects one of them and reads by
   staff
-- **THEN** only people holding a staff assignment at the selected outlet are
-  offered, and selecting the second outlet as well offers both outlets' people
+- **THEN** only people who were staff at the selected outlet during the month
+  are offered, and selecting the second outlet as well offers both outlets'
+  people for that month
+
+#### Scenario: Somebody deactivated and not removed leaves the later months
+
+- **WHEN** a reader opens By staff for December, and an Employee was
+  deactivated at 23:00 on 27 October, after the outlet's arrival deadline, and
+  never removed, their assignment still open
+- **THEN** the Employee is not offered for November or December, and is
+  offered for October, whose month stops on the 27th
+
+#### Scenario: Somebody removed is still read for the months they worked
+
+- **WHEN** a Super Admin reads By staff for September, and an Employee who
+  worked through September was later deactivated and removed, every assignment
+  ended
+- **THEN** the Employee is offered for September and their September reads as
+  it did before they were removed
+
+#### Scenario: The month opens on the current month without them
+
+- **WHEN** the owner opens By staff on 4 December at Kalyani Cafe, where an
+  Employee was deactivated at 23:00 on 27 October and never removed
+- **THEN** December is shown and the Employee is not in the picker, and moving
+  back to October offers them
+
+#### Scenario: The arrows follow the person and stop where their months stop
+
+- **WHEN** the reader picks that Employee in October
+- **THEN** next is unavailable, because no later month offers them, and previous
+  moves to their September
+
+#### Scenario: A reactivation skips the month spent switched off
+
+- **WHEN** that Employee is reactivated on 1 December and the reader picks them
+  in October
+- **THEN** next moves straight to December, November is never shown for them,
+  and no November day reads absent anywhere
+
+#### Scenario: The month picker offers only the person's months
+
+- **WHEN** a reader is reading an Employee's October and opens the month picker
+- **THEN** a month the Employee was not staff in cannot be chosen, and a month
+  they were staff in can
+
+#### Scenario: The outlet selection drops the person and returning reads them
+
+- **WHEN** a reader is reading an Employee's October and changes the outlet
+  selection to outlets the Employee was not staff at
+- **THEN** the picker names somebody it is offering there and the days are
+  theirs, and selecting the Employee's outlet again reads the Employee again
+
+#### Scenario: A month nobody offered today worked in is still reachable
+
+- **WHEN** everybody who was staff at the selected outlet in March has since
+  been removed, and the reader is on December
+- **THEN** March is reached by showing somebody who was staff in both March and
+  a later month and choosing March from their month picker, and March offers
+  its staff
+
+#### Scenario: A month with nobody to offer
+
+- **WHEN** a reader moves to a month before anybody at the selected outlets was
+  staff
+- **THEN** the axis says nobody was on these outlets' staff that month, and the
+  month control is still there to move to another month
 
 #### Scenario: A narrowed month still spans the outlets the reader may see
 
@@ -1740,21 +1829,21 @@ always belong to a person the control names.
 #### Scenario: The period cannot be stated as a loose range
 
 - **WHEN** a reader inspects the period control on either range surface
-- **THEN** it offers a month at a time and no way to enter arbitrary start and
-  end dates
+- **THEN** it offers whole months and no way to enter arbitrary start and end
+  dates
 
 A person's days SHALL be counted once per business date in that summary, whatever
 outlet each was worked at, because the summary exists to count days somebody
 worked so their pay can be computed by hand.
 
-A person who holds no staff assignment at any outlet the reader may see SHALL NOT
-be offered here even if they carry recorded rows there. Such rows are read on the
-business day they belong to, which is where anybody settling one needs them; a
-range of days for somebody whose days are not tracked would be a pattern of
-nothing.
+A person who held no staff assignment covering the month at any selected outlet
+SHALL NOT be offered for it even if they carry recorded rows there. Such rows are
+read on the business day they belong to, which is where anybody settling one
+needs them; a range of days for somebody whose days are not tracked would be a
+pattern of nothing.
 
-A person reading their own attendance SHALL be offered the same month control,
-and their own history SHALL continue to span every outlet they work or worked
+A person reading their own attendance SHALL be offered the same month calendar
+with a control that moves a month at a time, and their own history SHALL continue to span every outlet they work or worked
 at, each day naming its outlet. Each day SHALL open onto its detail on the same
 terms as the roll-call's rows, since an employee sees exactly what their manager
 sees.
@@ -2417,13 +2506,15 @@ so that the counts are the key.
 
 ### Requirement: By staff paints no day after a deactivation
 
-A person's month on By staff SHALL treat each assignment window as ending no
-later than the last business day they could still have checked in at that
-outlet (the day they were deactivated if that was after its arrival deadline,
-else the day before), so that a later day with no row SHALL read as outside
-their time at the outlet and never as absent. A recorded row on any day SHALL still be shown. A deactivated person who
-has not left SHALL remain selectable on By staff, so their earlier months stay
-readable.
+A person's month on By staff SHALL treat every business day on which their
+account was not switched on (*A day is a person's only while their account was
+switched on*) as outside their time at the outlet, so that such a day with no
+row SHALL never read as absent. This covers the days after a current
+deactivation and the days inside any earlier break that a reactivation closed.
+A recorded row on any day SHALL still be shown. A deactivated person, removed or
+not, SHALL remain selectable on By staff for every month in which they had a
+switched-on day, so their earlier months stay readable, and SHALL NOT be offered
+for a month with none.
 
 #### Scenario: The month stops at the deactivation day
 
@@ -2434,20 +2525,41 @@ readable.
 
 #### Scenario: A deactivated person is still on the picker
 
-- **WHEN** a manager opens By staff while that Employee is deactivated and not
-  left
+- **WHEN** a manager opens By staff for September while that Employee is
+  deactivated and not left
 - **THEN** the Employee can be chosen and their September reads as before
+
+#### Scenario: A deactivated person is not offered after their window
+
+- **WHEN** a manager opens By staff for November while that Employee is
+  deactivated and not left
+- **THEN** the Employee is not offered
+
+#### Scenario: A closed break reads as time away, not absence
+
+- **WHEN** an Employee was deactivated at 15:00 on 12 October and reactivated at
+  10:00 on 20 October, with no rows between
+- **THEN** 12 October reads absent, 13 to 19 October are outside their time, and
+  20 October reads absent
 
 ### Requirement: A deactivation is noted from the business day it happened on
 
 The By day roll-call SHALL note a listed person as deactivated on the business
-day their account was deactivated and on every later day they are listed, and
-SHALL NOT note them on an earlier day, when they could still sign in. That
-business day SHALL be resolved from the moment of deactivation through the
+day their account was deactivated and on every later day they are listed until
+the business day before a reactivation, for the current deactivation and for
+every break a reactivation has since closed, and SHALL NOT note them on any
+other day. Each business day SHALL be resolved from the moment through the
 cutover of the outlet the row belongs to, never from the calendar date, so a
 deactivation made after midnight and before the cutover is noted on the business
 day still running. An inactive account whose moment of deactivation is not
 recorded SHALL be noted on every day it is listed.
+
+#### Scenario: A row inside a closed break is noted
+
+- **WHEN** a Biller was deactivated at 15:00 on 12 October and reactivated at
+  10:00 on 20 October, and carries a manual row on 15 October
+- **THEN** 15 October lists them with that row, noted as deactivated, and 20
+  October lists them without the note
 
 #### Scenario: Deactivated in the night, noted on the day before
 
@@ -2460,3 +2572,36 @@ recorded SHALL be noted on every day it is listed.
 - **WHEN** a manager deactivates an Employee at 00:55 and opens today's
   roll-call before the cutover
 - **THEN** the Employee's row on that business day is noted as deactivated
+
+### Requirement: A day is a person's only while their account was switched on
+
+A business day at an outlet SHALL count as a person's, for every attendance
+surface that reads a day with no row (the By day roll-call, By staff and My
+attendance), only where their account was switched on at that outlet's arrival
+deadline on that day, or at the start of its business day where the outlet has
+no deadline. "Switched on" SHALL be judged against the account's current
+deactivation, if any, and against every earlier break between a deactivation
+and the reactivation that closed it. A day that is not the person's SHALL never
+read absent, and a recorded row on it SHALL still be shown.
+
+An inactive account whose moment of deactivation is not recorded SHALL count as
+switched on, as today: nothing that might be real is hidden. A break that began
+before breaks were remembered cannot be recovered and SHALL NOT be guessed at.
+
+#### Scenario: Deactivated and reactivated on the same day before the deadline
+
+- **WHEN** an Employee is deactivated at 09:00 and reactivated at 09:05 on 12
+  October, the outlet's deadline being 13:00
+- **THEN** 12 October is theirs, and with no row it reads absent
+
+#### Scenario: Reactivated after the deadline
+
+- **WHEN** an Employee is reactivated at 15:00 on 20 October after a break
+- **THEN** 20 October is not theirs and 21 October is
+
+#### Scenario: Their own calendar agrees with their manager's
+
+- **WHEN** an Employee who was off from 13 to 19 October reads My attendance for
+  October
+- **THEN** 13 to 19 October read as outside their time, exactly as their
+  manager's By staff shows them, and none of them reads absent
