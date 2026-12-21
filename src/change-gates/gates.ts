@@ -87,36 +87,6 @@ export const CHANGE_GATES = {
   },
 
   /**
-   * #87: a registered outlet's online receipt is a tax invoice, with its GSTIN
-   * and the GST included in its total split into CGST and SGST, and a
-   * manager's bill detail shows the same split (the-receipt-is-a-tax-invoice,
-   * design D1–D8). Read in the database by `bill_tax_invoice`, so the
-   * customer's own link obeys it too. Off, both read as today.
-   */
-  'tax-invoice': {
-    kind: 'change',
-    code: 'TX',
-    change: 'the-receipt-is-a-tax-invoice',
-    retireBy: '2027-04-30',
-    roundTrip: 'none: the on path reads and writes nothing the off path must live with',
-  },
-
-  /**
-   * By staff offers whoever was staff in the month on screen, its arrows follow
-   * the person, and a reactivation keeps the break, so its days read as time
-   * away rather than absence on By day, By staff and My attendance
-   * (by-staff-follows-the-month, design D1–D6). Off, all three read as today.
-   */
-  'staff-months': {
-    kind: 'change',
-    code: 'SM',
-    change: 'by-staff-follows-the-month',
-    retireBy: '2027-03-31',
-    roundTrip:
-      'none: the on path persists nothing; breaks are written by Reactivate whatever the gate, and the off path never reads them',
-  },
-
-  /**
    * Five days before Zomato's thirty-day sign-in ends, Zomato counts as one
    * delivery issue on Delivery and Overview, and the Zomato page offers Sign in
    * again, a full sign-in on a session that still answers
@@ -177,6 +147,12 @@ export const CHANGE_GATE_KEYS = Object.keys(CHANGE_GATES) as ChangeGateKey[]
  * not tombstoned: they are unique among live gates only.
  */
 export const RETIRED_CHANGE_GATES: readonly string[] = [
+  // retire-tax-invoice: a registered outlet's online receipt is a tax invoice,
+  // and a manager's bill detail shows the same GST split.
+  'tax-invoice',
+  // retire-staff-months: By staff offers whoever was staff in the month on
+  // screen, and a closed break never reads absent.
+  'staff-months',
   // retire-customer-list-sorts-and-picks: Customers is one list the owner sorts,
   // filters and picks from; the Regulars and Gold tabs and the card are gone.
   'customer-list-sorts-and-picks',

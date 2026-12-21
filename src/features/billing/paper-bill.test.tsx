@@ -6,6 +6,10 @@ import type { BillingBill } from '@/data-access/adapters'
 import { ManagerBillDetail } from './manager-bill-detail'
 import { ManagerBillSummary } from './manager-bill-row'
 
+// The GST block reads its own tax invoice through the adapters, and has its own
+// tests (bill-gst.test.tsx); here it is the paper bill's detail that is asked about.
+vi.mock('./bill-gst', () => ({ BillGst: () => null }))
+
 // a-sale-taken-on-paper-says-so: a bill nobody rang reads "from paper" where a
 // counter bill names its biller and till, and says who entered it.
 

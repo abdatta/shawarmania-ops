@@ -210,8 +210,8 @@ that a reactivation ended. `id`, `person_id` → `profiles`, `deactivated_at`,
 `reactivated_at`, `created_at`, with `reactivated_at >= deactivated_at`.
 
 Only closed breaks: the current deactivation stays in `profiles.deactivated_at`,
-so nothing but Reactivate writes here, through `account_set_active_v2`, whatever
-the `staff-months` gate says. Deactivate, both Remove paths and
+so nothing but Reactivate writes here, through `account_set_active_v2`.
+Deactivate, both Remove paths and
 `account_stamp_deactivated` are untouched, and nothing was backfilled. It is
 person-scoped: one `select` policy for `authenticated` with `profiles_select`'s
 own predicate on `person_id`, so the person, the owner and whoever may see the

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 
-import { useChangeGate } from '@/change-gates/context'
 import { Money } from '@/components/ui/money'
 import { useAdapters } from '@/data-access'
 import type { BillTaxInvoice, BillingBill } from '@/data-access/adapters'
@@ -10,17 +9,11 @@ import type { BillTaxInvoice, BillingBill } from '@/data-access/adapters'
  * (the-receipt-is-a-tax-invoice, D7).
  *
  * Read from the same database reader the receipt asks, so the owner sees what
- * the customer's invoice says without opening the link. Asked only while
- * `tax-invoice` is on: off, this draws nothing and asks nothing. Nothing is
- * drawn for a bill with no tax invoice, a cancelled bill, or until the answer
- * arrives — it is the last thing in its column, so appearing reflows nothing
- * above it.
+ * the customer's invoice says without opening the link. Nothing is drawn for a
+ * bill with no tax invoice, a cancelled bill, or until the answer arrives — it
+ * is the last thing in its column, so appearing reflows nothing above it.
  */
 export function BillGst({ bill }: { bill: Pick<BillingBill, 'id' | 'status'> }) {
-  return useChangeGate('tax-invoice') ? <BillGstRead bill={bill} /> : null
-}
-
-function BillGstRead({ bill }: { bill: Pick<BillingBill, 'id' | 'status'> }) {
   const { billing } = useAdapters()
   const [answer, setAnswer] = useState<{ key: string; invoice: BillTaxInvoice | null } | null>(null)
   const key = `${bill.id}:${bill.status}`

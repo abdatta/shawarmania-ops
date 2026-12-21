@@ -11,9 +11,7 @@ import {
 
 /**
  * Who By staff offers, and where its arrows go, once the month decides it
- * (by-staff-follows-the-month, design D2, D4). Pure, and asked only with
- * `staff-months` on: the off path offers whoever holds a live staff assignment
- * and steps a month at a time, as it always has.
+ * (by-staff-follows-the-month, design D2, D4). Pure.
  *
  * A person's day at an outlet is theirs when a staff assignment there covers it
  * and their account was switched on at that day's deadline (`switchedOnAt`). A

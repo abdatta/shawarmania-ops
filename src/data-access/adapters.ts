@@ -742,7 +742,7 @@ export interface AccountsAdapter {
   listRoster(): Promise<RosterPerson[]>
   /**
    * The reader's own closed breaks, for My attendance (by-staff-follows-the-month,
-   * design D6). Read only with `staff-months` on.
+   * design D6).
    */
   listOwnBreaks(): Promise<AccountBreak[]>
   /**

@@ -596,9 +596,9 @@ What it proves is timing, so every layer holds the server back rather than takin
 - **pgTAP — `supabase/tests/99_by_staff_follows_the_month.sql`.** The gate row; `account_set_active_v2` recording a break on reactivation and none on a deactivation, a repeat deactivation, reactivating an active account or one with no recorded moment, and leaving `profiles` as `account_set_active` would; v1 writing no history; neither browser role able to call it; `account_breaks` read by the person, the owner and the person's own manager and by nobody else, refused to `anon`, written by no client, and no break ending before it began. `01_schema_coverage.sql` classifies the table person-scoped.
 - **Unit — `src/features/attendance/staff-months.test.ts`.** `switchedOnAt`, `insideClosedBreak`, the month offer, the arrows' search, the month list and the calendar's window splitting, either side of the deadline.
 - **Fixture — `src/data-access/mock/fixtures/staff-months.test.ts`.** The walkthrough's shapes on the 1st, the 2nd, mid-month and the last day, and the mock Reactivate keeping the break it closes.
-- **Screens — `src/features/attendance/staff-months-screen.test.tsx`.** Both gate states through `describeChangeGate`, and cases 1, 2, 4, 5, 8 and 9 on the walkthrough people.
+- **Screens — `src/features/attendance/staff-months-screen.test.tsx`.** A deactivated person offered only in their months, and cases 1, 2, 4, 5, 8 and 9 on the walkthrough people.
 - **Adapter — `src/data-access/supabase-adapters/accounts.test.ts`.** Breaks ride on the roster read; the own-breaks read asks for the reader alone.
-- **Browser — `e2e/attendance.spec.ts`, `@cg-on:staff-months`.** At a fixed 20 July 2026: a person deactivated in June offered in June and not July, a returner's arrow skipping her month away and her picker greying it out, and the earliest month reached through the year picker.
+- **Browser — `e2e/attendance.spec.ts`.** At a fixed 20 July 2026: a person deactivated in June offered in June and not July, a returner's arrow skipping her month away and her picker greying it out, and the earliest month reached through the year picker.
 
 ## Sales and menu analytics
 

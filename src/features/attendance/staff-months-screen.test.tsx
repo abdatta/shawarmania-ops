@@ -16,18 +16,17 @@ import { resolveBusinessDate } from '@/domain'
 import { SessionContext } from '@/session/context'
 import type { Session } from '@/session/session'
 import { deriveSessionScope } from '@/session/session'
-import { ChangeGatesForTest, describeChangeGate } from '@/test/change-gates'
 
 import { monthRange, shiftMonthRange } from './attendance-range'
 import { OutletAttendance } from './outlet-attendance'
 
 /**
- * By staff with `staff-months` (by-staff-follows-the-month, design D2, D4).
+ * By staff follows the month (by-staff-follows-the-month, design D2, D4).
  *
  * The walkthrough's "Demo Gone Last Month" was deactivated on the 20th of last
  * month and never removed, so a live staff assignment still names him: the
- * case that started this change. Off, he is offered in this month as he always
- * was; on, only in the months he worked, and his arrows stop at his last one.
+ * case that started this change. He is offered only in the months he worked,
+ * and his arrows stop at his last one.
  */
 
 const managerSession: Session = {
@@ -50,21 +49,19 @@ afterEach(() => {
   Reflect.deleteProperty(navigator, 'geolocation')
 })
 
-function show(on: boolean) {
+function show() {
   const adapters = createMockAdapters(
     'franchise_admin',
     createDemoData({ staffMonthsWalkthrough: true }),
   )
   render(
-    <ChangeGatesForTest on={{ 'staff-months': on }}>
-      <MemoryRouter>
-        <SessionContext.Provider value={managerSession}>
-          <AdaptersContext.Provider value={adapters}>
-            <OutletAttendance />
-          </AdaptersContext.Provider>
-        </SessionContext.Provider>
-      </MemoryRouter>
-    </ChangeGatesForTest>,
+    <MemoryRouter>
+      <SessionContext.Provider value={managerSession}>
+        <AdaptersContext.Provider value={adapters}>
+          <OutletAttendance />
+        </AdaptersContext.Provider>
+      </SessionContext.Provider>
+    </MemoryRouter>,
   )
 }
 
@@ -74,71 +71,59 @@ function offered(picker: HTMLElement): string[] {
     .map((option) => (option as HTMLOptionElement).value)
 }
 
-describeChangeGate('staff-months', (on) => {
-  it(
-    on
-      ? 'offers a deactivated person only in the months they worked, and stops their arrows there'
-      : 'offers whoever holds a live staff assignment, whatever the month',
-    async () => {
-      const user = userEvent.setup()
-      show(on)
-      await user.click(await screen.findByTestId('axis-staff'))
-      const picker = await screen.findByTestId('person-picker')
+describe('By staff', () => {
+  it('offers a deactivated person only in the months they worked, and stops their arrows there', async () => {
+    const user = userEvent.setup()
+    show()
+    await user.click(await screen.findByTestId('axis-staff'))
+    const picker = await screen.findByTestId('person-picker')
 
-      if (!on) {
-        expect(offered(picker)).toContain(DEMO_GONE_LAST_MONTH_ID)
-        // The label is a plain caption, not a month list.
-        expect(screen.getByTestId('range-label').tagName).toBe('SPAN')
-        return
-      }
+    expect(offered(picker)).not.toContain(DEMO_GONE_LAST_MONTH_ID)
 
-      expect(offered(picker)).not.toContain(DEMO_GONE_LAST_MONTH_ID)
+    // The month name opens a year of months; last month may sit in last year.
+    const today = resolveBusinessDate(new Date(), '04:00:00')
+    const last = shiftMonthRange(monthRange(today), -1)
+    const lastLabel = new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'UTC',
+      month: 'long',
+      year: 'numeric',
+    }).format(new Date(`${last.from}T00:00:00Z`))
+    // The picker follows the person shown, so show one who worked last month.
+    await user.selectOptions(picker, personaFixtures.employee.profile.id)
+    await user.click(screen.getByTestId('range-label'))
+    const months = await screen.findByTestId('month-picker')
+    if (last.from.slice(0, 4) !== today.slice(0, 4)) {
+      await user.click(within(months).getByRole('button', { name: 'Previous year' }))
+    }
+    await user.click(within(months).getByRole('button', { name: lastLabel }))
 
-      // The month name opens a year of months; last month may sit in last year.
-      const today = resolveBusinessDate(new Date(), '04:00:00')
-      const last = shiftMonthRange(monthRange(today), -1)
-      const lastLabel = new Intl.DateTimeFormat('en-IN', {
-        timeZone: 'UTC',
-        month: 'long',
-        year: 'numeric',
-      }).format(new Date(`${last.from}T00:00:00Z`))
-      // The picker follows the person shown, so show one who worked last month.
-      await user.selectOptions(picker, personaFixtures.employee.profile.id)
-      await user.click(screen.getByTestId('range-label'))
-      const months = await screen.findByTestId('month-picker')
-      if (last.from.slice(0, 4) !== today.slice(0, 4)) {
-        await user.click(within(months).getByRole('button', { name: 'Previous year' }))
-      }
-      await user.click(within(months).getByRole('button', { name: lastLabel }))
+    await waitFor(() =>
+      expect(offered(screen.getByTestId('person-picker'))).toContain(DEMO_GONE_LAST_MONTH_ID),
+    )
+    await user.selectOptions(screen.getByTestId('person-picker'), DEMO_GONE_LAST_MONTH_ID)
+    // Last month was his last: nothing later offers him.
+    expect(screen.getByRole('button', { name: 'Next month' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Previous month' })).toBeEnabled()
 
-      await waitFor(() =>
-        expect(offered(screen.getByTestId('person-picker'))).toContain(DEMO_GONE_LAST_MONTH_ID),
-      )
-      await user.selectOptions(screen.getByTestId('person-picker'), DEMO_GONE_LAST_MONTH_ID)
-      // Last month was his last: nothing later offers him.
-      expect(screen.getByRole('button', { name: 'Next month' })).toBeDisabled()
-      expect(screen.getByRole('button', { name: 'Previous month' })).toBeEnabled()
-
-      // His picker greys out this month, which he did not work. Early in a
-      // year it is in a year that holds none of his months, so that year is
-      // not offered at all.
-      await user.click(screen.getByTestId('range-label'))
-      const his = await screen.findByTestId('month-picker')
-      if (last.from.slice(0, 4) !== today.slice(0, 4)) {
-        expect(within(his).getByRole('button', { name: 'Next year' })).toBeDisabled()
-        return
-      }
-      const thisLabel = new Intl.DateTimeFormat('en-IN', {
-        timeZone: 'UTC',
-        month: 'long',
-        year: 'numeric',
-      }).format(new Date(`${monthRange(today).from}T00:00:00Z`))
-      expect(within(his).getByRole('button', { name: thisLabel })).toBeDisabled()
-    },
-  )
+    // His picker greys out this month, which he did not work. Early in a
+    // year it is in a year that holds none of his months, so that year is
+    // not offered at all.
+    await user.click(screen.getByTestId('range-label'))
+    const his = await screen.findByTestId('month-picker')
+    if (last.from.slice(0, 4) !== today.slice(0, 4)) {
+      expect(within(his).getByRole('button', { name: 'Next year' })).toBeDisabled()
+      return
+    }
+    const thisLabel = new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'UTC',
+      month: 'long',
+      year: 'numeric',
+    }).format(new Date(`${monthRange(today).from}T00:00:00Z`))
+    expect(within(his).getByRole('button', { name: thisLabel })).toBeDisabled()
+  })
 })
 
-describe('By staff with staff-months on, through the walkthrough', () => {
+describe('By staff, through the walkthrough', () => {
   const today = () => resolveBusinessDate(new Date(), '04:00:00')
   const label = (from: string) =>
     new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(
@@ -147,7 +132,7 @@ describe('By staff with staff-months on, through the walkthrough', () => {
 
   async function open(personId: string) {
     const user = userEvent.setup()
-    show(true)
+    show()
     await user.click(await screen.findByTestId('axis-staff'))
     await user.selectOptions(await screen.findByTestId('person-picker'), personId)
     await screen.findByTestId('attendance-calendar')
@@ -200,7 +185,7 @@ describe('By staff with staff-months on, through the walkthrough', () => {
   it('offers somebody switched off today in the days before it (case 2)', async () => {
     if (today().endsWith('-01')) return // Their only day this month is today.
     const user = userEvent.setup()
-    show(true)
+    show()
     await user.click(await screen.findByTestId('axis-staff'))
     expect(offered(await screen.findByTestId('person-picker'))).toContain(DEMO_PREP_COOK_ACCOUNT_ID)
   })

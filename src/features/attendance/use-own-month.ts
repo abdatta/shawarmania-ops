@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 
-import { useChangeGate } from '@/change-gates/context'
 import { useAdapters, type Tables } from '@/data-access'
 import type { AccountBreak, AttendanceRecord } from '@/data-access/adapters'
 import { useSession } from '@/session/context'
@@ -25,7 +24,6 @@ export function useOwnMonth(
 ): { days: DayRow[] | null; failed: boolean } {
   const session = useSession()
   const { attendance, accounts } = useAdapters()
-  const staffMonths = useChangeGate('staff-months')
   // Their own closed breaks, read once (by-staff-follows-the-month, design D2):
   // a day inside one was not theirs, so it reads as nothing rather than absent,
   // the same way By staff reads it. Null until read; a failed read paints the
@@ -45,7 +43,7 @@ export function useOwnMonth(
   }, [])
 
   useEffect(() => {
-    if (!staffMonths || !personId) return
+    if (!personId) return
     let active = true
     void accounts
       .listOwnBreaks()
@@ -58,7 +56,7 @@ export function useOwnMonth(
     return () => {
       active = false
     }
-  }, [accounts, staffMonths, personId])
+  }, [accounts, personId])
 
   useEffect(() => {
     if (!personId || !range) return
@@ -80,7 +78,7 @@ export function useOwnMonth(
 
   const days = useMemo(() => {
     if (!outlets || !range || !records || records.key !== key) return null
-    if (staffMonths && breaks === null) return null
+    if (breaks === null) return null
     // The session's own assignments, so a range reaching before they were
     // hired paints nothing there.
     const windows = session.assignments
@@ -95,12 +93,14 @@ export function useOwnMonth(
       outlets,
       range,
       // Signed in, so switched on now: only the closed breaks cut the month.
-      windows:
-        staffMonths && breaks !== null
-          ? splitAtBreaks({ isActive: true, deactivatedAt: null, breaks }, windows, outlets, range)
-          : windows,
+      windows: splitAtBreaks(
+        { isActive: true, deactivatedAt: null, breaks },
+        windows,
+        outlets,
+        range,
+      ),
     })
-  }, [key, outlets, range, records, session.assignments, staffMonths, breaks])
+  }, [key, outlets, range, records, session.assignments, breaks])
 
   return { days, failed }
 }

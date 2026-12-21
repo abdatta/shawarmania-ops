@@ -54,8 +54,8 @@ function monthLabel(range: DateRange): string {
  * The same control serves the manager's by-staff view and a person's own
  * history, because those two must never disagree about a day.
  *
- * **Two optional props, both By staff's with `staff-months` on**
- * (by-staff-follows-the-month, design D4). `stepTo` says where each arrow goes,
+ * **Two optional props, both By staff's** (by-staff-follows-the-month,
+ * design D4). `stepTo` says where each arrow goes,
  * or null to grey it out, so the arrows can follow one person and skip the
  * months they did not work. `months` turns the whole month name into a button
  * that opens a year of months at a time: a year with arrows either side, and

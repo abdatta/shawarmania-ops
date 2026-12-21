@@ -6,6 +6,10 @@ import type { BillingBill } from '@/data-access/adapters'
 
 import { ManagerBillDetail } from './manager-bill-detail'
 
+// The GST block reads its own tax invoice through the adapters, and has its own
+// tests (bill-gst.test.tsx); here it is the detail around it that is asked about.
+vi.mock('./bill-gst', () => ({ BillGst: () => null }))
+
 const bill: BillingBill = {
   id: 'bill-1',
   outletId: 'outlet-1',

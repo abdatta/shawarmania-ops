@@ -206,7 +206,7 @@ export function createSupabaseAccountsAdapter(client: SupabaseClient<Database>):
 
     listRoster: roster,
 
-    // The reader's own closed breaks, for My attendance with `staff-months` on
+    // The reader's own closed breaks, for My attendance
     // (by-staff-follows-the-month, design D6): one select, when the tab opens,
     // never on the counter's idle loop. Filtered to the reader by id, because
     // the policy alone would hand an owner or a manager everybody's.
